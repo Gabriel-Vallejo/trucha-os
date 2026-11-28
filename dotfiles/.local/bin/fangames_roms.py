@@ -1,0 +1,259 @@
+"""ROMs de los juegos oficiales de Pokémon para trucha-fangames: qué juego es, parches y Nuzlocke.
+
+Sin dependencias: lo usa trucha-fangames (importar, parchear, ficha) y se prueba en tests/fangames.test.py."""
+import json
+import re
+import shutil
+import struct
+import subprocess
+import tempfile
+import zlib
+from pathlib import Path
+
+# extensión de la ROM → motor de trucha-fangames
+EXTENSIONES = {
+    "gba": (".gb", ".gbc", ".gba"),
+    "nds": (".nds",),
+    "3ds": (".3ds", ".cci", ".cia", ".cxi"),
+    "gamecube": (".iso", ".gcm", ".rvz", ".ciso", ".gcz", ".wia", ".wbfs"),
+    "switch": (".nsp", ".xci"),
+}
+
+# GB por título; GBA/NDS por los 3 primeros caracteres del código (el 4.º es la región);
+# 3DS por el código de producto y GameCube por el ID del disco.
+JUEGOS_GB = {"POKEMON RED": ("Pokémon Rojo", 1), "POKEMON BLUE": ("Pokémon Azul", 1),
+             "POKEMON GREEN": ("Pokémon Verde", 1), "POKEMON YELLOW": ("Pokémon Amarillo", 1),
+             "POKEMON_GLD": ("Pokémon Oro", 2), "POKEMON_SLV": ("Pokémon Plata", 2),
+             "PM_CRYSTAL": ("Pokémon Cristal", 2)}
+JUEGOS_CODIGO = {
+    "AXV": ("Pokémon Rubí", 3), "AXP": ("Pokémon Zafiro", 3), "BPE": ("Pokémon Esmeralda", 3),
+    "BPR": ("Pokémon Rojo Fuego", 3), "BPG": ("Pokémon Verde Hoja", 3),
+    "ADA": ("Pokémon Diamante", 4), "APA": ("Pokémon Perla", 4), "CPU": ("Pokémon Platino", 4),
+    "IPK": ("Pokémon Oro HeartGold", 4), "IPG": ("Pokémon Plata SoulSilver", 4),
+    "IRB": ("Pokémon Negro", 5), "IRA": ("Pokémon Blanco", 5),
+    "IRE": ("Pokémon Negro 2", 5), "IRD": ("Pokémon Blanco 2", 5),
+    "GC6": ("Pokémon Colosseum", 3), "GXX": ("Pokémon XD: Tempestad Oscura", 3),
+    "EKJ": ("Pokémon X", 6), "EK2": ("Pokémon Y", 6), "ECR": ("Pokémon Rubí Omega", 6),
+    "ECL": ("Pokémon Zafiro Alfa", 6), "BND": ("Pokémon Sol", 7), "BNE": ("Pokémon Luna", 7),
+    "A2A": ("Pokémon Ultrasol", 7), "A2B": ("Pokémon Ultraluna", 7),
+}
+# Switch: sin claves no se lee la cabecera; el ID del título suele venir en el nombre del archivo
+JUEGOS_SWITCH = {
+    "010003F003A34000": ("Pokémon Let's Go, Pikachu!", 7), "0100187003A36000": ("Pokémon Let's Go, Eevee!", 7),
+    "0100ABF008968000": ("Pokémon Espada", 8), "01008DB008C2C000": ("Pokémon Escudo", 8),
+    "0100000011D90000": ("Pokémon Diamante Brillante", 8), "010018E011D92000": ("Pokémon Perla Reluciente", 8),
+    "01001F5010DFA000": ("Leyendas Pokémon: Arceus", 8),
+    "0100A3D008C5C000": ("Pokémon Escarlata", 9), "01008F6008C5E000": ("Pokémon Púrpura", 9),
+}
+# lo que el Universal Pokemon Randomizer ZX sabe modificar (1.ª a 7.ª generación, sin Colosseum/XD ni Switch)
+RANDOMIZABLES = {"gba", "nds", "3ds"}
+
+
+def motor_de(ruta):
+    ext = Path(ruta).suffix.lower()
+    return next((m for m, exts in EXTENSIONES.items() if ext in exts), None)
+
+
+def identificar(ruta):
+    """{"nombre", "generacion"} si la ROM es de un juego oficial de Pokémon que conozco; si no, None."""
+    ruta = Path(ruta)
+    motor = motor_de(ruta)
+    try:
+        with open(ruta, "rb") as f:
+            cabecera = f.read(0x1200)
+    except OSError:
+        return None
+    juego = None
+    if motor == "gba" and ruta.suffix.lower() in (".gb", ".gbc"):
+        titulo = cabecera[0x134:0x144].split(b"\0")[0].decode("ascii", "replace").strip()
+        juego = next((v for k, v in JUEGOS_GB.items() if titulo.startswith(k)), None)
+    elif motor == "gba":
+        juego = JUEGOS_CODIGO.get(cabecera[0xAC:0xAF].decode("ascii", "replace"))
+    elif motor == "nds":
+        juego = JUEGOS_CODIGO.get(cabecera[0x0C:0x0F].decode("ascii", "replace"))
+    elif motor == "3ds":
+        producto = cabecera[0x1150:0x1160].split(b"\0")[0].decode("ascii", "replace")   # CTR-P-EKJA
+        juego = JUEGOS_CODIGO.get(producto[6:9]) if producto.startswith("CTR-") else None
+    elif motor == "gamecube":
+        juego = JUEGOS_CODIGO.get(cabecera[0:3].decode("ascii", "replace"))
+    elif motor == "switch":
+        titulo = re.search(r"0100[0-9A-F]{12}", ruta.name.upper())
+        juego = JUEGOS_SWITCH.get(titulo.group(0)) if titulo else None
+    return {"nombre": juego[0], "generacion": juego[1]} if juego else None
+
+
+# ── parches ────────────────────────────────────────────────────────────────
+def _numero(datos, pos):
+    """Entero de longitud variable de UPS/BPS; devuelve (valor, nueva posición)."""
+    valor, desplazamiento = 0, 1
+    while True:
+        byte = datos[pos]
+        pos += 1
+        valor += (byte & 0x7F) * desplazamiento
+        if byte & 0x80:
+            return valor, pos
+        desplazamiento <<= 7
+        valor += desplazamiento
+
+
+def _comprobar_crc(parche, rom, formato):
+    crc_base, crc_final, crc_parche = struct.unpack("<III", parche[-12:])
+    if zlib.crc32(parche[:-4]) != crc_parche:
+        raise ValueError(f"el parche {formato} está dañado")
+    if zlib.crc32(rom) != crc_base:
+        raise ValueError("esta ROM no es la base que pide el parche (versión o idioma distintos)")
+    return crc_final
+
+
+def aplicar_ups(parche, rom):
+    """UPS: comprueba con sus CRC que la ROM es la base que pide y que el resultado es bueno."""
+    if parche[:4] != b"UPS1" or len(parche) < 18:
+        raise ValueError("no es un parche UPS")
+    crc_final = _comprobar_crc(parche, rom, "UPS")
+    _, pos = _numero(parche, 4)
+    tamano, pos = _numero(parche, pos)
+    salida = bytearray(rom[:tamano].ljust(tamano, b"\0"))
+    i, fin = 0, len(parche) - 12
+    while pos < fin:
+        salto, pos = _numero(parche, pos)
+        i += salto
+        while parche[pos] != 0:
+            if i < tamano:
+                salida[i] ^= parche[pos]
+            i += 1
+            pos += 1
+        pos += 1
+        i += 1
+    if zlib.crc32(salida) != crc_final:
+        raise ValueError("el resultado no cuadra con el parche")
+    return bytes(salida)
+
+
+def aplicar_bps(parche, rom):
+    """BPS (el formato de Flips), con las mismas comprobaciones de CRC que UPS."""
+    if parche[:4] != b"BPS1" or len(parche) < 19:
+        raise ValueError("no es un parche BPS")
+    crc_final = _comprobar_crc(parche, rom, "BPS")
+    _, pos = _numero(parche, 4)
+    tamano, pos = _numero(parche, pos)
+    largo_meta, pos = _numero(parche, pos)
+    pos += largo_meta
+    salida = bytearray(tamano)
+    escrito = origen_rel = destino_rel = 0
+    fin = len(parche) - 12
+    while pos < fin:
+        dato, pos = _numero(parche, pos)
+        accion, largo = dato & 3, (dato >> 2) + 1
+        if escrito + largo > tamano:
+            raise ValueError("el parche BPS se sale del tamaño de la ROM")
+        if accion == 0:                                  # SourceRead
+            salida[escrito:escrito + largo] = rom[escrito:escrito + largo]
+        elif accion == 1:                                # TargetRead
+            salida[escrito:escrito + largo] = parche[pos:pos + largo]
+            pos += largo
+        else:
+            desplazamiento, pos = _numero(parche, pos)
+            desplazamiento = (-1 if desplazamiento & 1 else 1) * (desplazamiento >> 1)
+            if accion == 2:                              # SourceCopy
+                origen_rel += desplazamiento
+                salida[escrito:escrito + largo] = rom[origen_rel:origen_rel + largo]
+                origen_rel += largo
+            else:                                        # TargetCopy: puede solaparse, va byte a byte
+                destino_rel += desplazamiento
+                for k in range(largo):
+                    salida[escrito + k] = salida[destino_rel + k]
+                destino_rel += largo
+        escrito += largo
+    if zlib.crc32(salida) != crc_final:
+        raise ValueError("el resultado no cuadra con el parche")
+    return bytes(salida)
+
+
+def aplicar_ips(parche, rom):
+    """IPS: no trae CRC, así que no puede comprobar la base; solo que el parche está bien formado."""
+    if parche[:5] != b"PATCH":
+        raise ValueError("no es un parche IPS")
+    salida, pos = bytearray(rom), 5
+    while parche[pos:pos + 3] != b"EOF":
+        if pos + 5 > len(parche):
+            raise ValueError("el parche IPS está cortado")
+        destino = int.from_bytes(parche[pos:pos + 3], "big")
+        largo = int.from_bytes(parche[pos + 3:pos + 5], "big")
+        pos += 5
+        if largo == 0:                                   # RLE: un byte repetido
+            largo = int.from_bytes(parche[pos:pos + 2], "big")
+            bloque, pos = parche[pos + 2:pos + 3] * largo, pos + 3
+        else:
+            bloque, pos = parche[pos:pos + largo], pos + largo
+        if destino + largo > 512 * 1024 * 1024:
+            raise ValueError("el parche IPS escribe fuera de cualquier ROM razonable")
+        if destino + largo > len(salida):
+            salida.extend(b"\0" * (destino + largo - len(salida)))
+        salida[destino:destino + largo] = bloque
+    if len(parche) >= pos + 6:                           # truncado opcional tras EOF
+        salida = salida[:int.from_bytes(parche[pos + 3:pos + 6], "big")]
+    return bytes(salida)
+
+
+def aplicar_xdelta(parche, rom):
+    """xdelta (lo habitual en hacks de NDS) con el xdelta3 del sistema."""
+    if not shutil.which("xdelta3"):
+        raise ValueError("para parches xdelta hace falta xdelta3:  sudo pacman -S xdelta3")
+    with tempfile.TemporaryDirectory() as tmp:
+        base, delta, salida = Path(tmp) / "base", Path(tmp) / "parche", Path(tmp) / "salida"
+        base.write_bytes(rom)
+        delta.write_bytes(parche)
+        r = subprocess.run(["xdelta3", "-d", "-s", str(base), str(delta), str(salida)], capture_output=True, text=True)
+        if r.returncode:
+            raise ValueError(f"xdelta no ha podido aplicarlo: {r.stderr.strip()[:200]}")
+        return salida.read_bytes()
+
+
+def aplicar_parche(parche, rom):
+    """Elige el formato por la cabecera del parche."""
+    if parche[:4] == b"UPS1":
+        return aplicar_ups(parche, rom)
+    if parche[:4] == b"BPS1":
+        return aplicar_bps(parche, rom)
+    if parche[:5] == b"PATCH":
+        return aplicar_ips(parche, rom)
+    if parche[:3] == b"\xd6\xc3\xc4":
+        return aplicar_xdelta(parche, rom)
+    raise ValueError("no reconozco el parche (admito .ups, .bps, .ips y .xdelta)")
+
+
+EXTENSIONES_PARCHE = (".ups", ".bps", ".ips", ".xdelta", ".vcdiff")
+
+
+# ── Nuzlocke ───────────────────────────────────────────────────────────────
+REGLAS = {
+    "una_captura": "Solo el primer Pokémon de cada zona",
+    "debilitado_muerto": "Si se debilita, está muerto",
+    "apodos": "Apodo a todas las capturas",
+    "clausula_duplicados": "Cláusula de duplicados",
+    "clausula_shiny": "Cláusula shiny",
+    "sin_objetos_combate": "Sin objetos en combate",
+    "limite_nivel": "No superar el nivel del siguiente líder",
+}
+ESTADOS_CAPTURA = ("equipo", "caja", "muerto", "fallido")
+NUZLOCKE_VACIO = {"activo": False, "reglas": {k: k in ("una_captura", "debilitado_muerto", "apodos") for k in REGLAS},
+                  "capturas": []}
+
+
+def limpiar_nuzlocke(datos):
+    """Deja solo campos conocidos y del tipo correcto (lo manda la interfaz: no hay que fiarse)."""
+    limpio = json.loads(json.dumps(NUZLOCKE_VACIO))
+    if not isinstance(datos, dict):
+        return limpio
+    limpio["activo"] = bool(datos.get("activo"))
+    reglas = datos.get("reglas") if isinstance(datos.get("reglas"), dict) else {}
+    for clave in REGLAS:
+        limpio["reglas"][clave] = bool(reglas.get(clave, limpio["reglas"][clave]))
+    for c in (datos.get("capturas") or [])[:500]:
+        if not isinstance(c, dict):
+            continue
+        limpio["capturas"].append({
+            "zona": str(c.get("zona", ""))[:60], "pokemon": str(c.get("pokemon", ""))[:40],
+            "apodo": str(c.get("apodo", ""))[:30],
+            "estado": c.get("estado") if c.get("estado") in ESTADOS_CAPTURA else "equipo"})
+    return limpio

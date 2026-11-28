@@ -9,7 +9,7 @@
                                         lo descomprime, detecta el motor y crea su manifiesto
                                         (con --claude, Claude rellena la info, el arte y lo prueba)
   trucha-fangames parchear <parche> <rom> <nombre>
-                                        aplica un parche .ups a tu ROM de GBA y lo añade (mGBA)
+                                        aplica un parche (.ips, .ups, .bps, .xdelta) a tu ROM y lo añade
   trucha-fangames accesos               crea un acceso en el lanzador para cada juego listo
 
 Cada juego es un .toml en ~/.local/share/trucha-os/fangames/juegos (los que trae Trucha OS!)
@@ -34,12 +34,18 @@ import zipfile
 import zlib
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # fangames_roms.py vive junto a este script
+import fangames_roms as roms  # noqa: E402
+
 HOME = Path.home()
 SHARE = HOME / ".local/share/trucha-os/fangames"
 PROPIOS = HOME / ".config/trucha-os/fangames"
 CATALOGOS = [SHARE / "juegos", PROPIOS]
 AJUSTES = HOME / ".config/trucha-os/fangames-ajustes.json"
 ESTADO = HOME / ".local/state/trucha-os/fangames.json"
+NUZLOCKE = HOME / ".local/state/trucha-os/nuzlocke"
+# carpetas de mods (LayeredFS) que leen los emuladores de 3DS y Switch
+CARPETAS_MODS = {"3ds": HOME / ".local/share/azahar-emu/load/mods", "switch": HOME / ".config/Ryujinx/mods/contents"}
 LOGS = HOME / ".local/state/trucha-os/fangames"
 WEB = SHARE / "web"
 THEME = HOME / ".config/trucha-os/current.json"
@@ -197,10 +203,39 @@ MOTORES = {
         "orden": lambda juego, carpeta: [str(carpeta / juego["ejecutable"])],
     },
     "gba": {
-        "nombre": "mGBA", "para": "hacks de ROM de Game Boy Advance ya parcheados (.gba)",
+        "nombre": "mGBA", "para": "Game Boy, Game Boy Color y Game Boy Advance (1.ª a 3.ª generación)",
         "runtime": lambda: Path(shutil.which("mgba-qt") or "/usr/bin/mgba-qt"),
         "preparar": None, "app_id": r"(?i)mgba",
         "orden": lambda juego, carpeta: ["mgba-qt", *(["-f"] if ajustes()["pantalla_completa"] else []),
+                                         str(carpeta / juego["ejecutable"])],
+    },
+    "nds": {
+        "nombre": "melonDS", "para": "Nintendo DS (4.ª y 5.ª generación)",
+        "runtime": lambda: RUNTIMES / "melonds/melonDS-x86_64.AppImage",
+        "preparar": None, "app_id": r"(?i)melonds", "entorno": {"SDL_VIDEO_HIGHDPI_DISABLED": "1"},
+        "orden": lambda juego, carpeta: [str(RUNTIMES / "melonds/melonDS-x86_64.AppImage"),
+                                         *(["-f"] if ajustes()["pantalla_completa"] else []),
+                                         str(carpeta / juego["ejecutable"])],
+    },
+    "3ds": {
+        "nombre": "Azahar", "para": "Nintendo 3DS (6.ª y 7.ª generación); ROMs descifradas",
+        "runtime": lambda: RUNTIMES / "azahar/azahar.AppImage",
+        "preparar": None, "app_id": r"(?i)azahar",
+        "orden": lambda juego, carpeta: [str(RUNTIMES / "azahar/azahar.AppImage"),
+                                         *(["-f"] if ajustes()["pantalla_completa"] else []),
+                                         str(carpeta / juego["ejecutable"])],
+    },
+    "gamecube": {
+        "nombre": "Dolphin", "para": "GameCube y Wii (Colosseum, XD, Battle Revolution)",
+        "runtime": lambda: Path(shutil.which("dolphin-emu") or "/usr/bin/dolphin-emu"),
+        "preparar": None, "app_id": r"(?i)dolphin",
+        "orden": lambda juego, carpeta: ["dolphin-emu", "-b", "-e", str(carpeta / juego["ejecutable"])],
+    },
+    "switch": {
+        "nombre": "Ryujinx", "para": "Nintendo Switch (Let's Go a Escarlata/Púrpura); necesita tus claves y firmware",
+        "runtime": lambda: Path(shutil.which("ryujinx") or "/usr/bin/ryujinx"),
+        "preparar": None, "app_id": r"(?i)ryujinx",
+        "orden": lambda juego, carpeta: ["ryujinx", *(["--fullscreen"] if ajustes()["pantalla_completa"] else []),
                                          str(carpeta / juego["ejecutable"])],
     },
     "wine": {
@@ -236,8 +271,10 @@ def validar(datos):
         errores.append("el id solo admite letras, números y guiones")
     if datos["motor"] not in MOTORES:
         errores.append(f"motor desconocido «{datos['motor']}» (hay {', '.join(MOTORES)})")
-    elif datos["motor"] == "gba" and not str(datos.get("ejecutable", "")).lower().endswith(".gba"):
-        errores.append("el motor gba necesita «ejecutable» con la ROM .gba")
+    elif datos["motor"] in roms.EXTENSIONES and not str(datos.get("ejecutable", "")).lower().endswith(
+            roms.EXTENSIONES[datos["motor"]]):
+        errores.append(f"el motor {datos['motor']} necesita «ejecutable» con una ROM "
+                       f"{'/'.join(roms.EXTENSIONES[datos['motor']])}")
     elif datos["motor"] != "mkxp-z" and not datos.get("ejecutable"):
         errores.append(f"el motor {datos['motor']} necesita «ejecutable»")
     errores += [f"«{c}» tiene que ser una ruta dentro de la carpeta del juego"
@@ -308,7 +345,38 @@ def ficha(juego, registro=None):
         "listo": instalado and motor_listo,
         "ultima_vez": r.get("ultima_vez"),
         "minutos": r.get("minutos", 0),
+        "rom": juego["motor"] in roms.EXTENSIONES,
+        "randomizable": juego["motor"] in roms.RANDOMIZABLES,
+        "mods": juego["motor"] in CARPETAS_MODS,
+        "nuzlocke": cargar_nuzlocke(juego["id"]),
     }
+
+
+def cargar_nuzlocke(id_juego):
+    try:
+        return roms.limpiar_nuzlocke(json.loads((NUZLOCKE / f"{id_juego}.json").read_text()))
+    except (OSError, ValueError):
+        return roms.limpiar_nuzlocke(None)
+
+
+def guardar_nuzlocke(id_juego, datos):
+    if not str(id_juego).replace("-", "").isalnum():
+        raise ValueError("id de juego no válido")
+    NUZLOCKE.mkdir(parents=True, exist_ok=True)
+    limpio = roms.limpiar_nuzlocke(datos)
+    escribir_atomico(NUZLOCKE / f"{id_juego}.json", json.dumps(limpio, ensure_ascii=False, indent=2))
+    return limpio
+
+
+def randomizar(juego):
+    """Abre el Universal Pokemon Randomizer ZX (Java) para crear una versión aleatoria o Nuzlocke del juego."""
+    jar = RUNTIMES / "randomizer/PokeRandoZX.jar"
+    if juego["motor"] not in roms.RANDOMIZABLES:
+        raise RuntimeError("el randomizer solo admite juegos de GB, GBA, NDS y 3DS (1.ª a 7.ª generación)")
+    if not jar.exists() or not shutil.which("java"):
+        raise RuntimeError(f"falta el randomizer en {jar} o Java")
+    return subprocess.Popen(["java", "-Xmx4096M", "-jar", str(jar)], cwd=jar.parent, start_new_session=True,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def biblioteca():
@@ -557,10 +625,14 @@ def es_ejecutable_linux(ruta):
 def detectar_motor(carpeta):
     """Mira los archivos (sin ejecutar nada) y propone motor, ejecutable y pistas."""
     pistas = []
-    roms = sorted(carpeta.glob("*.gba"))
-    if roms:
-        pistas.append(f"ROM de Game Boy Advance ({roms[0].name}): va con mGBA")
-        return {"motor": "gba", "ejecutable": roms[0].name, "pistas": pistas}
+    encontradas = sorted(p for p in carpeta.iterdir() if p.is_file() and roms.motor_de(p))
+    if encontradas:
+        rom = encontradas[0]
+        motor = roms.motor_de(rom)
+        juego = roms.identificar(rom)
+        pistas.append(f"ROM ({rom.name}): va con {MOTORES[motor]['nombre']}"
+                      + (f"; es {juego['nombre']} ({juego['generacion']}.ª generación)" if juego else ""))
+        return {"motor": motor, "ejecutable": rom.name, "pistas": pistas, "juego": juego}
     # si el autor ya trae versión para Linux, se usa esa (AppImage o binario en la raíz del juego)
     propio = RUNTIMES / "mkxp-z/mkxp-z.x86_64"   # el mkxp-z que enlaza el launcher no cuenta como versión del autor
     nativos = sorted((p for p in carpeta.iterdir() if p.suffix.lower() not in (".so", ".dll") and es_ejecutable_linux(p)
@@ -615,7 +687,9 @@ def importar(origen, nombre=None, avisar=print):
     origen = Path(origen).expanduser()
     if not origen.exists():
         raise ValueError(f"no existe {origen}")
-    nombre = nombre or re.sub(r"[_.]+", " ", origen.stem).strip()
+    oficial = roms.identificar(origen) if origen.is_file() else None   # una ROM de un juego de Pokémon conocido
+    nombre_dado = bool(nombre)
+    nombre = nombre or (oficial["nombre"] if oficial else re.sub(r"[_.]+", " ", origen.stem).strip())
     id_juego = slug(nombre)
     juegos, _ = leer_catalogo()
     base, n = id_juego, 2
@@ -627,8 +701,8 @@ def importar(origen, nombre=None, avisar=print):
         if origen.is_dir():
             avisar(f"Copiando {origen.name}…")
             shutil.copytree(origen, temporal, dirs_exist_ok=True, symlinks=True)
-        elif origen.suffix.lower() == ".gba":
-            avisar(f"Copiando {origen.name} (ROM de GBA)…")
+        elif roms.motor_de(origen):
+            avisar(f"Copiando {origen.name} (ROM)…")
             shutil.copy2(origen, temporal / origen.name)
         elif es_ejecutable_linux(origen):
             avisar(f"Copiando {origen.name} (juego para Linux)…")
@@ -640,7 +714,7 @@ def importar(origen, nombre=None, avisar=print):
             avisar(f"Descomprimiendo {origen.name}…")
             extraer_otro(origen, temporal)
         else:
-            raise ValueError("solo sé importar un .zip, .rar, .7z, una ROM .gba, una AppImage o una carpeta")
+            raise ValueError("solo sé importar un .zip, .rar, .7z, una ROM (GB a Switch), una AppImage o una carpeta")
         enlaces = [p for p in temporal.rglob("*") if p.is_symlink()]
         if enlaces:   # un enlace dentro del juego podría hacer que luego se escriba fuera de él
             raise ValueError(f"el juego trae enlaces simbólicos, no lo importo: {enlaces[0].relative_to(temporal)}")
@@ -657,10 +731,15 @@ def importar(origen, nombre=None, avisar=print):
         raise ValueError(f"no reconozco el juego (lo he dejado en {carpeta})")
     # custom_pokelogo es la silueta de la plantilla de Essentials, no el logo del juego
     logos = sorted(l for l in carpeta.glob("Graphics/Titles/*ogo*.png") if not l.name.startswith("custom_pokelogo"))
+    if not nombre_dado and deteccion.get("juego"):   # p. ej. un .zip con la ROM dentro: manda lo que dice su cabecera
+        nombre = deteccion["juego"]["nombre"]
     datos = {"id": id_juego, "nombre": nombre, "motor": deteccion["motor"], "carpeta": str(carpeta.relative_to(JUEGOS)),
              "ejecutable": deteccion["ejecutable"], "logo": str(logos[0].relative_to(carpeta)) if logos else None,
              "color": COLORES[sum(map(ord, id_juego)) % len(COLORES)], "estado": "en pruebas",
              "compat": deteccion.get("compat", []),
+             "etiquetas": [MOTORES[deteccion["motor"]]["nombre"]]
+                          + ([f"{deteccion['juego']['generacion']}.ª generación"] if deteccion.get("juego") else []),
+             "genero": "RPG de Pokémon (juego oficial)" if deteccion.get("juego") else None,
              "notas": "; ".join(deteccion["pistas"])}
     escribir_manifiesto(datos, PROPIOS / f"{id_juego}.toml")
     avisar(f"Añadido como «{id_juego}» con {MOTORES[deteccion['motor']]['nombre']}.")
@@ -668,64 +747,40 @@ def importar(origen, nombre=None, avisar=print):
 
 
 # ── parches de ROM (UPS) ───────────────────────────────────────────────────
-def aplicar_ups(parche, rom):
-    """Aplica un parche UPS; comprueba con sus CRC que la ROM es la base que pide y que el resultado es bueno."""
-    if parche[:4] != b"UPS1" or len(parche) < 18:
-        raise ValueError("no es un parche UPS")
-    crc_base, crc_final, crc_parche = struct.unpack("<III", parche[-12:])
-    if zlib.crc32(parche[:-4]) != crc_parche:
-        raise ValueError("el parche está dañado")
-    if zlib.crc32(rom) != crc_base:
-        raise ValueError("esta ROM no es la base que pide el parche (versión o idioma distintos)")
-    pos = 4
-
-    def numero():
-        nonlocal pos
-        valor, desplazamiento = 0, 1
-        while True:
-            byte = parche[pos]
-            pos += 1
-            valor += (byte & 0x7F) * desplazamiento
-            if byte & 0x80:
-                return valor
-            desplazamiento <<= 7
-            valor += desplazamiento
-
-    numero()                                   # tamaño de la base (ya comprobada por su CRC)
-    tamano = numero()
-    salida = bytearray(rom[:tamano].ljust(tamano, b"\0"))
-    i, fin = 0, len(parche) - 12
-    while pos < fin:
-        i += numero()
-        while parche[pos] != 0:
-            if i < tamano:
-                salida[i] ^= parche[pos]
-            i += 1
-            pos += 1
-        pos += 1
-        i += 1
-    if zlib.crc32(salida) != crc_final:
-        raise ValueError("el resultado no cuadra con el parche")
-    return bytes(salida)
-
-
-def leer_de(ruta, extension):
-    """Bytes de `ruta` o, si es un .zip, del primer archivo con esa extensión que lleve dentro."""
+def leer_de(ruta, extensiones):
+    """Bytes de `ruta` o, si es un .zip, del primer archivo con una de esas extensiones que lleve dentro."""
     ruta = Path(ruta).expanduser()
-    if zipfile.is_zipfile(ruta):
+    extensiones = (extensiones,) if isinstance(extensiones, str) else tuple(extensiones)
+    if zipfile.is_zipfile(ruta) and ruta.suffix.lower() == ".zip":
         with zipfile.ZipFile(ruta) as z:
-            nombre = next((n for n in z.namelist() if n.lower().endswith(extension)), None)
+            nombre = next((n for n in z.namelist() if n.lower().endswith(extensiones)), None)
             if not nombre:
-                raise ValueError(f"{ruta.name} no trae ningún {extension}")
+                raise ValueError(f"{ruta.name} no trae ningún {'/'.join(extensiones)}")
             return z.read(nombre)
     return ruta.read_bytes()
 
 
+def leer_rom(ruta):
+    """(bytes, extensión) de una ROM suelta o dentro de un .zip."""
+    ruta = Path(ruta).expanduser()
+    todas = tuple(e for exts in roms.EXTENSIONES.values() for e in exts)
+    if zipfile.is_zipfile(ruta) and ruta.suffix.lower() == ".zip":
+        with zipfile.ZipFile(ruta) as z:
+            nombre = next((n for n in z.namelist() if n.lower().endswith(todas)), None)
+            if not nombre:
+                raise ValueError(f"{ruta.name} no trae ninguna ROM")
+            return z.read(nombre), Path(nombre).suffix.lower()
+    if ruta.suffix.lower() not in todas:
+        raise ValueError(f"{ruta.name} no parece una ROM")
+    return ruta.read_bytes(), ruta.suffix.lower()
+
+
 def parchear(parche, rom, nombre, avisar=print):
     """Parchea una ROM con un .ups (sueltos o dentro de un .zip) e importa el resultado como juego de GBA."""
-    resultado = aplicar_ups(leer_de(parche, ".ups"), leer_de(rom, ".gba"))
+    rom_bytes, extension = leer_rom(rom)
+    resultado = roms.aplicar_parche(leer_de(parche, roms.EXTENSIONES_PARCHE), rom_bytes)
     with tempfile.TemporaryDirectory() as tmp:
-        destino = Path(tmp) / f"{slug(nombre)}.gba"
+        destino = Path(tmp) / f"{slug(nombre)}{extension}"
         destino.write_bytes(resultado)
         avisar("Parche aplicado y comprobado.")
         return importar(destino, nombre, avisar)
@@ -936,21 +991,47 @@ def gui(argv, vista="biblioteca"):
             elif cmd == "importar" and not self.importando and msg.get("origen"):
                 self.trabajo(lambda avisar: self.importar(msg["origen"], (msg.get("nombre") or "").strip() or None,
                                                           bool(msg.get("claude")), avisar))
+            elif cmd == "nuzlocke" and juego:
+                guardar_nuzlocke(juego["id"], msg.get("datos"))
+            elif cmd == "randomizar" and juego:
+                try:
+                    randomizar(juego)
+                    self.js("Fangames.aviso", "Abro el randomizer: carga la ROM, elige opciones y guarda la nueva. "
+                                              "Luego añádela en «＋ Añadir».")
+                except RuntimeError as e:
+                    self.js("Fangames.aviso", str(e))
+            elif cmd == "mods" and juego:
+                self.abrir(CARPETAS_MODS.get(juego["motor"], carpeta_de(juego)))
+            elif cmd == "parchear" and juego and not self.importando:
+                parche = self.elegir_archivo("Elige el parche (.ips, .ups, .bps, .xdelta)",
+                                             ["*.ips", "*.ups", "*.bps", "*.xdelta", "*.zip"])
+                if parche:
+                    rom = carpeta_de(juego) / juego["ejecutable"]
+                    self.trabajo(lambda avisar: parchear(parche, rom, f"{juego['nombre']} ({Path(parche).stem})", avisar))
             elif cmd == "integrar" and juego and not self.importando:
                 self.trabajo(lambda avisar: integrar_con_claude(juego["id"], avisar))
+
+        def elegir_archivo(self, titulo, patrones):
+            dialogo = Gtk.FileChooserNative.new(titulo, self.window, Gtk.FileChooserAction.OPEN, "Elegir", "Cancelar")
+            filtro = Gtk.FileFilter()
+            filtro.set_name(", ".join(patrones))
+            for patron in patrones:
+                filtro.add_pattern(patron)
+            dialogo.add_filter(filtro)
+            return dialogo.get_filename() if dialogo.run() == Gtk.ResponseType.ACCEPT else None
 
         def elegir_origen(self, carpeta):
             accion = Gtk.FileChooserAction.SELECT_FOLDER if carpeta else Gtk.FileChooserAction.OPEN
             dialogo = Gtk.FileChooserNative.new("Elige el juego", self.window, accion, "Elegir", "Cancelar")
             if not carpeta:
                 filtro = Gtk.FileFilter()
-                filtro.set_name("Juego (.zip, .rar, .7z, .gba, .AppImage)")
+                filtro.set_name("Juego: .zip, .rar, .7z, ROM (GB a Switch) o .AppImage")
                 filtro.add_pattern("*.zip")
                 filtro.add_pattern("*.ZIP")
                 filtro.add_pattern("*.rar")
                 filtro.add_pattern("*.7z")
-                filtro.add_pattern("*.gba")
-                filtro.add_pattern("*.AppImage")
+                for ext in [e for exts in roms.EXTENSIONES.values() for e in exts] + [".AppImage"]:
+                    filtro.add_pattern(f"*{ext}")
                 dialogo.add_filter(filtro)
             if dialogo.run() == Gtk.ResponseType.ACCEPT:
                 self.js("Fangames.origen", dialogo.get_filename())

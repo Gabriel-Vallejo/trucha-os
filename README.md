@@ -148,7 +148,11 @@ Tiene tres pestañas:
 | `mkxp-z` | RPG Maker XP/VX/VX Ace y Pokémon Essentials (Añil) | `~/Juegos/fangames/_runtimes/mkxp-z/` (build Linux x86_64 de las Actions de mkxp-z) |
 | `opengmk` | Game Maker 8 (Reloaded) | `~/Juegos/fangames/_runtimes/opengmk/gm8emulator` |
 | `nativo` | juegos que ya traen versión para Linux (AppImage o binario: Insurgence, Reborn, Rejuvenation…) | dentro del propio juego |
-| `gba` | hacks de ROM de Game Boy Advance ya parcheados (Unbound…) | `mgba-qt` del sistema |
+| `gba` | Game Boy, Game Boy Color y GBA: 1.ª a 3.ª generación y hacks (Unbound…) | `mgba-qt` del sistema |
+| `nds` | Nintendo DS: 4.ª y 5.ª generación | `_runtimes/melonds/` (AppImage oficial de melonDS) |
+| `3ds` | Nintendo 3DS: 6.ª y 7.ª generación (ROMs descifradas) | `_runtimes/azahar/` (AppImage oficial de Azahar) |
+| `gamecube` | GameCube/Wii: Colosseum, XD | `dolphin-emu` del sistema |
+| `switch` | Switch: Let's Go a Escarlata/Púrpura (con tus claves y firmware) | `ryujinx` del sistema |
 | `wine` | último recurso | el `wine` del sistema |
 
 Cada juego es un manifiesto `.toml`, así que añadir otro a mano es escribir un archivo en `~/.config/trucha-os/fangames/<id>.toml`:
@@ -177,6 +181,13 @@ caracteristicas = ["Nuzlocke", "Megas"]
 Juegos de RPG Maker viejos (Essentials de la era Ruby 1.8, con llamadas a la API de Windows) llevan
 `compat = ["win32", "ruby18"]`: el launcher añade a su `mkxp.json` los envoltorios de mkxp-z y los parches de
 `~/.local/share/trucha-os/fangames/compat/` (guarda el original como `mkxp.json.original`). Al importar se detecta solo.
+
+**ROMs de los juegos oficiales** (de Rojo/Azul a Escarlata/Púrpura): en «＋ Añadir» eliges la ROM (o un .zip con ella) y el
+launcher reconoce el juego por su cabecera, le pone nombre y elige el emulador. En su ficha, **Modificar el juego** abre el
+Universal Pokémon Randomizer ZX (gen. 1-7: Pokémon, tipos, entrenadores, iniciales…), aplica parches `.ips/.ups/.bps/.xdelta`
+de hacks (comprobando la ROM base cuando el formato lo permite) o abre la carpeta de mods de Azahar/Ryujinx; cada versión
+queda como un juego aparte. La tarjeta **Nuzlocke** guarda reglas y capturas (zona, Pokémon, apodo, vivo/caja/muerto) por juego
+en `~/.local/state/trucha-os/nuzlocke/`. Las ROMs, claves y firmware los pones tú.
 
 La portada y el banner van por convención en `~/Juegos/fangames/_arte/<id>/portada.png` y `banner.png`; `trucha-fangames-arte` los monta con un fondo, el logo y unos sprites del propio juego.
 En la terminal: `trucha-fangames lista`, `jugar <id>`, `probar <id>` (lo arranca, saca captura y lo cierra), `importar <zip> [--claude]`, `parchear <parche.ups> <rom> <nombre>` (hacks de GBA: comprueba que la ROM sea la base correcta) y `accesos`.

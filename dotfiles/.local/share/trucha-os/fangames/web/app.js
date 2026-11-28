@@ -140,8 +140,63 @@ const Fangames = (() => {
             filaInfo("Idioma", j.idioma), filaInfo("Región", j.region), filaInfo("Salió", j.lanzamiento),
             filaInfo("Motor", j.motor_nombre), filaInfo("Web", web), filaInfo("Carpeta", j.ruta)),
           j.notas && el("p", { class: "notas" }, j.notas))),
+      j.rom && seccionModificar(j),
     ]);
     caja.scrollTop = 0;
+  }
+
+  // ── modificar: randomizer, parches, mods y Nuzlocke (juegos oficiales y hacks en ROM) ──
+  const REGLAS = {
+    una_captura: "Solo el primer Pokémon de cada zona", debilitado_muerto: "Si se debilita, está muerto",
+    apodos: "Apodo a todas las capturas", clausula_duplicados: "Cláusula de duplicados",
+    clausula_shiny: "Cláusula shiny", sin_objetos_combate: "Sin objetos en combate",
+    limite_nivel: "No superar el nivel del siguiente líder",
+  };
+  const ESTADOS_CAPTURA = { equipo: "En el equipo", caja: "En la caja", muerto: "Muerto", fallido: "Fallido" };
+
+  function guardarNuzlocke(j) {
+    enviar("nuzlocke", { id: j.id, datos: j.nuzlocke });
+  }
+
+  function seccionModificar(j) {
+    const n = j.nuzlocke;
+    const vivos = n.capturas.filter((c) => c.estado === "equipo" || c.estado === "caja").length;
+    const muertos = n.capturas.filter((c) => c.estado === "muerto").length;
+    const zona = el("input", { placeholder: "Zona (Ruta 1)", maxlength: "60" });
+    const poke = el("input", { placeholder: "Pokémon", maxlength: "40" });
+    const apodo = el("input", { placeholder: "Apodo", maxlength: "30" });
+    const anadir = () => {
+      if (!zona.value.trim() || !poke.value.trim()) return;
+      n.capturas.push({ zona: zona.value.trim(), pokemon: poke.value.trim(), apodo: apodo.value.trim(), estado: "equipo" });
+      guardarNuzlocke(j);
+      pintarFicha();
+    };
+    return el("div", { class: "cuerpo modificar" },
+      el("div", { class: "tarjeta" }, el("h3", {}, "Modificar el juego"),
+        el("p", { class: "descripcion" }, "Crea una versión nueva sin tocar la original: aleatoria (tipos, Pokémon salvajes, entrenadores, "
+          + "iniciales…), con un parche de un hack o con mods. Cada versión aparece como un juego más."),
+        el("div", { class: "acciones-mod" },
+          j.randomizable && el("button", { class: "secundario", onclick: () => enviar("randomizar", { id: j.id }) }, "🎲 Randomizer"),
+          el("button", { class: "secundario", disabled: datos.importando, onclick: () => { cambiarVista("anadir"); enviar("parchear", { id: j.id }); } },
+            "🩹 Aplicar parche"),
+          j.mods && el("button", { class: "secundario", onclick: () => enviar("mods", { id: j.id }) }, "📂 Carpeta de mods")),
+        !j.randomizable && el("p", { class: "notas" }, "El randomizer llega hasta la 7.ª generación (GB, GBA, NDS y 3DS).")),
+      el("div", { class: "tarjeta nuzlocke" },
+        el("h3", {}, "Nuzlocke"),
+        el("label", { class: "interruptor" },
+          el("input", { type: "checkbox", checked: n.activo, onchange: (e) => { n.activo = e.target.checked; guardarNuzlocke(j); pintarFicha(); } }),
+          el("span", { class: "pista-int" }), n.activo ? `En marcha · ${vivos} vivos · ${muertos} caídos` : "Empezar un Nuzlocke"),
+        n.activo && el("div", { class: "reglas" }, Object.entries(REGLAS).map(([k, texto]) => el("label", { class: "regla" },
+          el("input", { type: "checkbox", checked: n.reglas[k], onchange: (e) => { n.reglas[k] = e.target.checked; guardarNuzlocke(j); } }),
+          texto))),
+        n.activo && el("div", { class: "nueva-captura" }, zona, poke, apodo,
+          el("button", { class: "secundario", onclick: anadir }, "Añadir")),
+        n.activo && n.capturas.length > 0 && el("table", { class: "capturas" },
+          el("tbody", {}, n.capturas.map((c, i) => el("tr", { class: c.estado },
+            el("td", {}, c.zona), el("td", {}, el("b", {}, c.apodo || c.pokemon), c.apodo ? ` (${c.pokemon})` : ""),
+            el("td", {}, el("select", { onchange: (e) => { c.estado = e.target.value; guardarNuzlocke(j); pintarFicha(); } },
+              Object.entries(ESTADOS_CAPTURA).map(([v, t]) => el("option", { value: v, selected: v === c.estado }, t)))),
+            el("td", {}, el("button", { class: "quitar", title: "Quitar", onclick: () => { n.capturas.splice(i, 1); guardarNuzlocke(j); pintarFicha(); } }, "✕"))))))));
   }
 
   function elegir(id) {

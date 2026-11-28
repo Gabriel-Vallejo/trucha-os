@@ -337,9 +337,9 @@ final_rom[10:14] = b"HACK"
 final_rom[700] = 0
 final_rom += b"extra"
 ups = crear_ups(base_rom, bytes(final_rom))
-comprobar("aplica un parche UPS", fg.aplicar_ups(ups, base_rom) == bytes(final_rom))
+comprobar("aplica un parche UPS", fg.roms.aplicar_ups(ups, base_rom) == bytes(final_rom))
 try:
-    fg.aplicar_ups(ups, base_rom[:-1] + b"x")
+    fg.roms.aplicar_ups(ups, base_rom[:-1] + b"x")
     comprobar("rechaza una ROM base distinta", False)
 except ValueError as e:
     comprobar("rechaza una ROM base distinta", "no es la base" in str(e))
@@ -350,6 +350,60 @@ id_hack = fg.parchear(TMP / "hack.ups", TMP / "rom.zip", "Mi Hack", avisar=lambd
 juego_hack = fg.leer_catalogo()[0][id_hack]
 comprobar("parchear importa el resultado con mGBA", juego_hack["motor"] == "gba"
           and (fg.carpeta_de(juego_hack) / juego_hack["ejecutable"]).read_bytes() == bytes(final_rom))
+
+# ── ROMs oficiales: identificar, BPS, IPS y Nuzlocke ──
+R = fg.roms
+
+
+def rom_con(ruta, desplazamiento, datos, tam=0x1200):
+    b = bytearray(tam)
+    b[desplazamiento:desplazamiento + len(datos)] = datos
+    ruta.write_bytes(bytes(b))
+    return ruta
+
+
+comprobar("identifica Pokémon Rojo (GB)", R.identificar(rom_con(TMP / "a.gb", 0x134, b"POKEMON RED"))["generacion"] == 1)
+comprobar("identifica Cristal (GBC)", R.identificar(rom_con(TMP / "a.gbc", 0x134, b"PM_CRYSTAL"))["nombre"] == "Pokémon Cristal")
+comprobar("identifica Esmeralda (GBA)", R.identificar(rom_con(TMP / "e.gba", 0xAC, b"BPES"))["nombre"] == "Pokémon Esmeralda")
+comprobar("identifica Platino (NDS)", R.identificar(rom_con(TMP / "p.nds", 0x0C, b"CPUS"))["generacion"] == 4)
+comprobar("identifica Ultrasol (3DS)", R.identificar(rom_con(TMP / "u.3ds", 0x1150, b"CTR-P-A2AA"))["nombre"] == "Pokémon Ultrasol")
+comprobar("identifica Colosseum (GameCube)", R.identificar(rom_con(TMP / "c.iso", 0, b"GC6E"))["nombre"] == "Pokémon Colosseum")
+(TMP / "Escarlata [0100A3D008C5C000].nsp").write_bytes(b"PFS0")
+comprobar("identifica Escarlata (Switch) por su ID", R.identificar(TMP / "Escarlata [0100A3D008C5C000].nsp")["generacion"] == 9)
+comprobar("una ROM desconocida no se inventa", R.identificar(rom_con(TMP / "x.gba", 0xAC, b"ZZZZ")) is None)
+comprobar("cada extensión va a su motor", [R.motor_de(f"j{e}") for e in (".gb", ".nds", ".cia", ".rvz", ".xci", ".txt")]
+          == ["gba", "nds", "3ds", "gamecube", "switch", None])
+
+d_bps = R.aplicar_bps
+base_b = bytes(range(200))
+final_b = b"HOLA" + base_b[4:] + b"!"
+cuerpo = bytearray(b"BPS1" + _num(len(base_b)) + _num(len(final_b)) + _num(0))
+cuerpo += _num(((4 - 1) << 2) | 1) + b"HOLA"                       # TargetRead de 4
+cuerpo += _num(((len(base_b) - 4 - 1) << 2) | 0)                    # SourceRead del resto
+cuerpo += _num(((1 - 1) << 2) | 1) + b"!"
+cuerpo += _struct.pack("<II", _z.crc32(base_b), _z.crc32(final_b))
+bps = bytes(cuerpo + _struct.pack("<I", _z.crc32(cuerpo)))
+comprobar("aplica un parche BPS", R.aplicar_parche(bps, base_b) == final_b)
+ips = b"PATCH" + (10).to_bytes(3, "big") + (3).to_bytes(2, "big") + b"abc" \
+      + (300).to_bytes(3, "big") + (0).to_bytes(2, "big") + (4).to_bytes(2, "big") + b"Z" + b"EOF"
+salida_ips = R.aplicar_parche(ips, base_b)
+comprobar("aplica un parche IPS (con RLE y creciendo la ROM)", salida_ips[10:13] == b"abc" and salida_ips[300:304] == b"ZZZZ")
+try:
+    R.aplicar_parche(b"basura", base_b)
+    comprobar("rechaza un parche desconocido", False)
+except ValueError:
+    comprobar("rechaza un parche desconocido", True)
+
+nz = fg.guardar_nuzlocke("mio", {"activo": True, "reglas": {"apodos": False, "raro": True},
+                                  "capturas": [{"zona": "Ruta 1", "pokemon": "Pidgey", "estado": "zombi"}, "basura"]})
+comprobar("el Nuzlocke se guarda limpio", nz["activo"] and nz["reglas"]["apodos"] is False and "raro" not in nz["reglas"]
+          and nz["capturas"] == [{"zona": "Ruta 1", "pokemon": "Pidgey", "apodo": "", "estado": "equipo"}])
+comprobar("y se recupera en la ficha", fg.ficha(mio)["nuzlocke"]["capturas"][0]["pokemon"] == "Pidgey")
+try:
+    fg.guardar_nuzlocke("../fuera", {})
+    comprobar("el Nuzlocke no escribe fuera de su carpeta", False)
+except ValueError:
+    comprobar("el Nuzlocke no escribe fuera de su carpeta", True)
 
 print(f"\n{'Todo bien' if not fallos else f'{fallos} fallos'}")
 sys.exit(1 if fallos else 0)
