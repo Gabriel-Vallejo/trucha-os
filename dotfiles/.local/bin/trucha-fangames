@@ -281,6 +281,8 @@ def validar(datos):
                 for c in RUTAS_DEL_JUEGO if datos.get(c) and not ruta_segura(datos[c])]
     if any(c not in COMPAT for c in datos.get("compat", [])):
         errores.append(f"compat desconocido (hay {', '.join(COMPAT)})")
+    if "oficial" in datos and not isinstance(datos["oficial"], bool):
+        errores.append("«oficial» tiene que ser true o false")
     if datos.get("estado", "jugable") not in ESTADOS:
         errores.append(f"estado desconocido «{datos['estado']}» (hay {', '.join(ESTADOS)})")
     return errores
@@ -346,6 +348,7 @@ def ficha(juego, registro=None):
         "ultima_vez": r.get("ultima_vez"),
         "minutos": r.get("minutos", 0),
         "rom": juego["motor"] in roms.EXTENSIONES,
+        "oficial": juego.get("oficial", False),
         "randomizable": juego["motor"] in roms.RANDOMIZABLES,
         "mods": juego["motor"] in CARPETAS_MODS,
         "nuzlocke": cargar_nuzlocke(juego["id"]),
@@ -682,14 +685,14 @@ def escribir_manifiesto(datos, destino):
     escribir_atomico(destino, "\n".join(lineas) + "\n")
 
 
-def importar(origen, nombre=None, avisar=print):
+def importar(origen, nombre=None, avisar=print, oficial=None):
     """Copia o descomprime el juego en la biblioteca, detecta el motor y deja un manifiesto «en pruebas»."""
     origen = Path(origen).expanduser()
     if not origen.exists():
         raise ValueError(f"no existe {origen}")
-    oficial = roms.identificar(origen) if origen.is_file() else None   # una ROM de un juego de Pokémon conocido
+    juego_rom = roms.identificar(origen) if origen.is_file() else None   # una ROM de un juego de Pokémon conocido
     nombre_dado = bool(nombre)
-    nombre = nombre or (oficial["nombre"] if oficial else re.sub(r"[_.]+", " ", origen.stem).strip())
+    nombre = nombre or (juego_rom["nombre"] if juego_rom else re.sub(r"[_.]+", " ", origen.stem).strip())
     id_juego = slug(nombre)
     juegos, _ = leer_catalogo()
     base, n = id_juego, 2
@@ -737,8 +740,9 @@ def importar(origen, nombre=None, avisar=print):
              "ejecutable": deteccion["ejecutable"], "logo": str(logos[0].relative_to(carpeta)) if logos else None,
              "color": COLORES[sum(map(ord, id_juego)) % len(COLORES)], "estado": "en pruebas",
              "compat": deteccion.get("compat", []),
-             "etiquetas": [MOTORES[deteccion["motor"]]["nombre"]]
-                          + ([f"{deteccion['juego']['generacion']}.ª generación"] if deteccion.get("juego") else []),
+             # juego oficial = ROM que se reconoce por su cabecera y no viene de un parche (eso es un hack)
+             "oficial": bool(deteccion.get("juego")) if oficial is None else oficial,
+             "etiquetas": [f"{deteccion['juego']['generacion']}.ª generación"] if deteccion.get("juego") else [],
              "genero": "RPG de Pokémon (juego oficial)" if deteccion.get("juego") else None,
              "notas": "; ".join(deteccion["pistas"])}
     escribir_manifiesto(datos, PROPIOS / f"{id_juego}.toml")
@@ -783,7 +787,7 @@ def parchear(parche, rom, nombre, avisar=print):
         destino = Path(tmp) / f"{slug(nombre)}{extension}"
         destino.write_bytes(resultado)
         avisar("Parche aplicado y comprobado.")
-        return importar(destino, nombre, avisar)
+        return importar(destino, nombre, avisar, oficial=False)
 
 
 # ── integrar con Claude ────────────────────────────────────────────────────

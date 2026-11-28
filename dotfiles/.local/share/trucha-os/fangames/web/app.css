@@ -215,3 +215,13 @@ code { font-family: var(--mono); font-size: .9em; color: var(--bone); }
 .capturas tr.muerto td:nth-child(3) { text-decoration: none; }
 .capturas .quitar { background: none; border: 0; color: var(--ash); }
 .capturas .quitar:hover { color: var(--accent-bright); }
+
+/* ── fangames / juegos oficiales ── */
+#categorias { display: flex; gap: 6px; margin: 0 12px 8px; }
+#categorias button {
+  flex: 1; border: 1px solid var(--track); background: transparent; border-radius: 999px; padding: 5px 8px;
+  font-size: 12.5px; font-weight: 600; color: var(--ash); transition: border-color .2s, color .2s, background .2s;
+}
+#categorias button span { opacity: .6; font-weight: 500; margin-left: 2px; }
+#categorias button:hover { color: var(--bone); }
+#categorias button.activa { color: var(--bone); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }

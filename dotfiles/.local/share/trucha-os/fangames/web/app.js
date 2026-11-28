@@ -8,6 +8,9 @@ const Fangames = (() => {
   let datos = { juegos: [], avisos: [], en_juego: [], ajustes: {}, motores: [], claude: false, importando: false };
   let actual = null;
   let vista = "biblioteca";
+  let categoria = "fangames";
+  const enCategoria = (j) => (categoria === "oficiales") === !!j.oficial;
+  const visibles = () => datos.juegos.filter(enCategoria);
   let origen = null;
   let temporizador = null;
 
@@ -55,7 +58,11 @@ const Fangames = (() => {
 
   // ── lateral ──
   function pintarLista() {
-    llenar($("#lista"), datos.juegos.map((j) => {
+    document.querySelectorAll("#categorias button").forEach((b) => {
+      b.classList.toggle("activa", b.dataset.categoria === categoria);
+      b.querySelector("span").textContent = datos.juegos.filter((j) => (b.dataset.categoria === "oficiales") === !!j.oficial).length;
+    });
+    llenar($("#lista"), visibles().map((j) => {
       const punto = jugando(j) ? "punto jugando" : j.listo ? "punto listo" : "punto";
       const linea = jugando(j) ? "jugando ahora" : j.listo ? j.motor_nombre : "falta algo";
       return el("button", {
@@ -86,10 +93,10 @@ const Fangames = (() => {
 
   function pintarFicha() {
     const caja = $("#vista-biblioteca");
-    const j = datos.juegos.find((x) => x.id === actual);
+    const j = visibles().find((x) => x.id === actual);
     if (!j) {
       llenar(caja, [el("div", { class: "vacio" }, el("div", { class: "kanji" }, "遊"),
-        el("p", {}, "Todavía no hay ningún fangame en la biblioteca."),
+        el("p", {}, categoria === "oficiales" ? "Todavía no hay ningún juego oficial: añade la ROM de un cartucho tuyo." : "Todavía no hay ningún fangame en la biblioteca."),
         el("button", { class: "jugar", onclick: () => cambiarVista("anadir") }, "＋ Añadir un juego"),
         ...datos.avisos.map((a) => el("p", { class: "nota" }, a)))]);
       return;
@@ -208,7 +215,7 @@ const Fangames = (() => {
   }
 
   function mover(paso) {
-    const ids = datos.juegos.map((j) => j.id);
+    const ids = visibles().map((j) => j.id);
     if (!ids.length) return;
     elegir(ids[(Math.max(0, ids.indexOf(actual)) + paso + ids.length) % ids.length]);
   }
@@ -268,6 +275,13 @@ const Fangames = (() => {
     enviar("abrir", { que: b.dataset.abrir });
   }));
   $("#recargar").addEventListener("click", () => enviar("recargar"));
+  document.querySelectorAll("#categorias button").forEach((b) => b.addEventListener("click", () => {
+    categoria = b.dataset.categoria;
+    if (!visibles().some((j) => j.id === actual)) actual = visibles()[0]?.id ?? null;
+    if (vista !== "biblioteca") cambiarVista("biblioteca");
+    pintarLista();
+    pintarFicha();
+  }));
   $("#elegir-zip").addEventListener("click", () => enviar("elegir_origen", { tipo: "zip" }));
   $("#elegir-carpeta").addEventListener("click", () => enviar("elegir_origen", { tipo: "carpeta" }));
   $("#con-claude").addEventListener("change", (e) => { e.target.dataset.tocado = "1"; });
@@ -319,7 +333,7 @@ const Fangames = (() => {
     cargar(nuevos) {
       datos = { ...datos, ...nuevos };
       aplicarTema(nuevos.tema);
-      if (!datos.juegos.some((j) => j.id === actual)) actual = datos.juegos[0]?.id ?? null;
+      if (!visibles().some((j) => j.id === actual)) actual = visibles()[0]?.id ?? null;
       pintarLista();
       pintarFicha();
       pintarMotores();

@@ -371,6 +371,12 @@ comprobar("identifica Colosseum (GameCube)", R.identificar(rom_con(TMP / "c.iso"
 (TMP / "Escarlata [0100A3D008C5C000].nsp").write_bytes(b"PFS0")
 comprobar("identifica Escarlata (Switch) por su ID", R.identificar(TMP / "Escarlata [0100A3D008C5C000].nsp")["generacion"] == 9)
 comprobar("una ROM desconocida no se inventa", R.identificar(rom_con(TMP / "x.gba", 0xAC, b"ZZZZ")) is None)
+oficial_rom = rom_con(TMP / "Rojo.gb", 0x134, b"POKEMON RED")
+id_of = fg.importar(oficial_rom, avisar=lambda *_: None)
+comprobar("una ROM oficial se importa como juego oficial y con su nombre",
+          fg.leer_catalogo()[0][id_of]["oficial"] is True and fg.leer_catalogo()[0][id_of]["nombre"] == "Pokémon Rojo")
+comprobar("un hack parcheado no cuenta como oficial", fg.leer_catalogo()[0][id_hack]["oficial"] is False)
+comprobar("«oficial» tiene que ser booleano", fg.validar({**bueno, "oficial": "sí"}) != [])
 comprobar("cada extensión va a su motor", [R.motor_de(f"j{e}") for e in (".gb", ".nds", ".cia", ".rvz", ".xci", ".txt")]
           == ["gba", "nds", "3ds", "gamecube", "switch", None])
 
