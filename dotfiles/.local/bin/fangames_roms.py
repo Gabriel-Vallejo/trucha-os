@@ -37,6 +37,38 @@ JUEGOS_CODIGO = {
     "ECL": ("Pokémon Zafiro Alfa", 6), "BND": ("Pokémon Sol", 7), "BNE": ("Pokémon Luna", 7),
     "A2A": ("Pokémon Ultrasol", 7), "A2B": ("Pokémon Ultraluna", 7),
 }
+# ficha de cada juego oficial: (región, año de salida en Japón, descripción)
+FICHAS = {
+    "Pokémon Rojo": ("Kanto", "1996", "Donde empezó todo: sales de Pueblo Paleta para completar la Pokédex de 151 especies y vencer a la Liga."),
+    "Pokémon Azul": ("Kanto", "1996", "La versión gemela de Rojo, con sus propias exclusivas para completar los 151 Pokémon de Kanto."),
+    "Pokémon Amarillo": ("Kanto", "1998", "Kanto siguiendo el anime: empiezas con Pikachu, que te sigue fuera de la Poké Ball."),
+    "Pokémon Oro": ("Johto y Kanto", "1999", "Johto con día y noche, crianza, Pokémon shiny y la vuelta a Kanto después de la Liga."),
+    "Pokémon Plata": ("Johto y Kanto", "1999", "La versión gemela de Oro, con Lugia en su portada."),
+    "Pokémon Cristal": ("Johto y Kanto", "2000", "Johto con la historia de Suicune, entrenadora elegible y combates animados."),
+    "Pokémon Rubí": ("Hoenn", "2002", "Hoenn y el Equipo Magma: llegan las habilidades, las naturalezas, los combates dobles y los concursos."),
+    "Pokémon Zafiro": ("Hoenn", "2002", "Hoenn y el Equipo Aqua, con Kyogre como legendario."),
+    "Pokémon Esmeralda": ("Hoenn", "2004", "Hoenn con Magma y Aqua a la vez, Rayquaza y el Frente de Batalla."),
+    "Pokémon Rojo Fuego": ("Kanto e islas Sete", "2004", "El remake de Rojo en GBA, con las islas Sete al terminar la Liga."),
+    "Pokémon Verde Hoja": ("Kanto e islas Sete", "2004", "El remake de Verde en GBA, gemelo de Rojo Fuego."),
+    "Pokémon Diamante": ("Sinnoh", "2006", "Sinnoh y el Equipo Galaxia: llegan el ataque físico/especial por movimiento y el intercambio por Wi-Fi."),
+    "Pokémon Perla": ("Sinnoh", "2006", "La versión gemela de Diamante, con Palkia."),
+    "Pokémon Platino": ("Sinnoh", "2008", "Sinnoh ampliado con el Mundo Distorsión y Giratina."),
+    "Pokémon Oro HeartGold": ("Johto y Kanto", "2009", "El remake de Oro en DS, con el Pokéwalker y tu Pokémon siguiéndote por el mapa."),
+    "Pokémon Plata SoulSilver": ("Johto y Kanto", "2009", "El remake de Plata en DS, gemelo de HeartGold."),
+    "Pokémon Negro": ("Teselia", "2010", "Teselia y el Equipo Plasma: 156 Pokémon nuevos y una de las historias más trabajadas de la saga."),
+    "Pokémon Blanco": ("Teselia", "2010", "La versión gemela de Negro, con Reshiram."),
+    "Pokémon Negro 2": ("Teselia", "2012", "Secuela directa de Negro y Blanco: Teselia dos años después, con el Pokéwood y el Mundo Pokémon."),
+    "Pokémon Blanco 2": ("Teselia", "2012", "La versión gemela de Negro 2."),
+    "Pokémon X": ("Kalos", "2013", "El salto a 3D en Kalos: megaevoluciones y el tipo Hada."),
+    "Pokémon Y": ("Kalos", "2013", "La versión gemela de X, con Yveltal."),
+    "Pokémon Rubí Omega": ("Hoenn", "2014", "El remake de Rubí en 3DS, con el Episodio Delta y nuevas megaevoluciones."),
+    "Pokémon Zafiro Alfa": ("Hoenn", "2014", "El remake de Zafiro en 3DS, gemelo de Rubí Omega."),
+    "Pokémon Sol": ("Alola", "2016", "Las islas de Alola: pruebas en lugar de gimnasios, movimientos Z y formas regionales."),
+    "Pokémon Luna": ("Alola", "2016", "La versión gemela de Sol, con Lunala."),
+    "Pokémon Ultrasol": ("Alola", "2017", "Alola revisada, con Necrozma, los Ultraumbrales y el Equipo Rainbow Rocket."),
+    "Pokémon Ultraluna": ("Alola", "2017", "La versión gemela de Ultrasol."),
+}
+
 # Switch: sin claves no se lee la cabecera; el ID del título suele venir en el nombre del archivo
 JUEGOS_SWITCH = {
     "010003F003A34000": ("Pokémon Let's Go, Pikachu!", 7), "0100187003A36000": ("Pokémon Let's Go, Eevee!", 7),
@@ -45,6 +77,22 @@ JUEGOS_SWITCH = {
     "01001F5010DFA000": ("Leyendas Pokémon: Arceus", 8),
     "0100A3D008C5C000": ("Pokémon Escarlata", 9), "01008F6008C5E000": ("Pokémon Púrpura", 9),
 }
+# carpeta de libretro-thumbnails (carátulas con nombres No-Intro) según la extensión de la ROM
+SISTEMAS_CARATULA = {".gb": "Nintendo_-_Game_Boy", ".gbc": "Nintendo_-_Game_Boy_Color",
+                     ".gba": "Nintendo_-_Game_Boy_Advance", ".nds": "Nintendo_-_Nintendo_DS",
+                     ".3ds": "Nintendo_-_Nintendo_3DS", ".cci": "Nintendo_-_Nintendo_3DS", ".cia": "Nintendo_-_Nintendo_3DS",
+                     ".iso": "Nintendo_-_GameCube", ".rvz": "Nintendo_-_GameCube", ".gcm": "Nintendo_-_GameCube"}
+
+
+def nombres_caratula(rom):
+    """Nombres No-Intro con los que buscar la carátula: el del archivo sin numeración de release ni [etiquetas]."""
+    base = re.sub(r"^[a-z]?\d+ - ", "", Path(rom).stem)          # «1248 - Pokemon - …» de los packs numerados
+    base = re.sub(r"\s*\[[^\]]*\]", "", base).strip()
+    sin_rev = re.sub(r"\s*\((Rev|v)\s*[\d.]+\)", "", base).strip()
+    extra = [f"{base} (GB Compatible)"] if Path(rom).suffix.lower() == ".gbc" else []   # No-Intro marca así los GBC duales
+    return list(dict.fromkeys([base, sin_rev, *extra]))
+
+
 # lo que el Universal Pokemon Randomizer ZX sabe modificar (1.ª a 7.ª generación, sin Colosseum/XD ni Switch)
 RANDOMIZABLES = {"gba", "nds", "3ds"}
 
@@ -234,10 +282,37 @@ REGLAS = {
     "clausula_shiny": "Cláusula shiny",
     "sin_objetos_combate": "Sin objetos en combate",
     "limite_nivel": "No superar el nivel del siguiente líder",
+    "modo_fijo": "Estilo de combate «Fijo» (sin cambios gratis)",
+    "aleatorio": "Juego aleatorizado (Pokémon, tipos, entrenadores)",
+    "parejas": "Capturas en pareja (Duallocke, Soul Link, Wedlocke)",
+    "muere_pareja": "Si cae uno de la pareja, cae el otro",
+    "monotipo": "Solo Pokémon de un tipo",
+}
+
+# desafíos que se crean como una versión aparte del juego, igual que un hack: id → (nombre, descripción, reglas)
+_BASE = ["una_captura", "debilitado_muerto", "apodos", "clausula_duplicados", "clausula_shiny"]
+DESAFIOS = {
+    "nuzlocke": ("Nuzlocke", "El clásico: una captura por zona, apodo a todas y, si se debilita, está muerto.", _BASE),
+    "hardcore": ("Nuzlocke Hardcore", "Nuzlocke sin objetos en combate, en estilo Fijo y sin superar el nivel del siguiente líder.",
+                 _BASE + ["sin_objetos_combate", "modo_fijo", "limite_nivel"]),
+    "randomlocke": ("Randomlocke", "Nuzlocke sobre una versión aleatoria del juego: Pokémon, tipos y entrenadores cambiados.",
+                    _BASE + ["aleatorio"]),
+    "duallocke": ("Duallocke", "Nuzlocke a dos (dos jugadores o dos juegos): cada captura tiene su pareja y caen juntas.",
+                  _BASE + ["parejas", "muere_pareja"]),
+    "soullink": ("Soul Link", "Como el Duallocke: los Pokémon de la misma zona quedan unidos por el alma.",
+                 _BASE + ["parejas", "muere_pareja"]),
+    "wedlocke": ("Wedlocke", "Nuzlocke en parejas de macho y hembra que solo combaten juntas.", _BASE + ["parejas"]),
+    "monolocke": ("Monolocke", "Nuzlocke con Pokémon de un solo tipo.", _BASE + ["monotipo"]),
 }
 ESTADOS_CAPTURA = ("equipo", "caja", "muerto", "fallido")
-NUZLOCKE_VACIO = {"activo": False, "reglas": {k: k in ("una_captura", "debilitado_muerto", "apodos") for k in REGLAS},
-                  "capturas": []}
+NUZLOCKE_VACIO = {"activo": False, "desafio": None,
+                  "reglas": {k: k in ("una_captura", "debilitado_muerto", "apodos") for k in REGLAS}, "capturas": []}
+
+
+def nuzlocke_de_desafio(tipo):
+    """Seguimiento ya en marcha con las reglas del desafío."""
+    nombre, _, reglas = DESAFIOS[tipo]
+    return {"activo": True, "desafio": tipo, "reglas": {k: k in reglas for k in REGLAS}, "capturas": []}
 
 
 def limpiar_nuzlocke(datos):
@@ -246,6 +321,7 @@ def limpiar_nuzlocke(datos):
     if not isinstance(datos, dict):
         return limpio
     limpio["activo"] = bool(datos.get("activo"))
+    limpio["desafio"] = datos.get("desafio") if datos.get("desafio") in DESAFIOS else None
     reglas = datos.get("reglas") if isinstance(datos.get("reglas"), dict) else {}
     for clave in REGLAS:
         limpio["reglas"][clave] = bool(reglas.get(clave, limpio["reglas"][clave]))
@@ -254,6 +330,6 @@ def limpiar_nuzlocke(datos):
             continue
         limpio["capturas"].append({
             "zona": str(c.get("zona", ""))[:60], "pokemon": str(c.get("pokemon", ""))[:40],
-            "apodo": str(c.get("apodo", ""))[:30],
+            "apodo": str(c.get("apodo", ""))[:30], "pareja": str(c.get("pareja", ""))[:40],
             "estado": c.get("estado") if c.get("estado") in ESTADOS_CAPTURA else "equipo"})
     return limpio

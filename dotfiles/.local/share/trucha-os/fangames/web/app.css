@@ -225,3 +225,9 @@ code { font-family: var(--mono); font-size: .9em; color: var(--bone); }
 #categorias button span { opacity: .6; font-weight: 500; margin-left: 2px; }
 #categorias button:hover { color: var(--bone); }
 #categorias button.activa { color: var(--bone); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.desafio { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--track); }
+.fila-desafio { display: flex; gap: 10px; align-items: center; }
+.fila-desafio select { flex: 1; background: var(--surface); border: 1px solid var(--track); border-radius: 10px; padding: 10px 12px; color: var(--bone); }
+.fila-desafio .jugar { padding: 10px 22px; font-size: 15px; }
+.nueva-captura.con-pareja { grid-template-columns: 1.1fr 1fr 1fr 1fr auto; }
+.capturas .pareja { color: var(--ash); }

@@ -5,7 +5,7 @@
 const Fangames = (() => {
   const $ = (sel) => document.querySelector(sel);
   const ESTADOS = { jugable: "var(--ok)", beta: "var(--warn)", "en pruebas": "var(--ash)" };
-  let datos = { juegos: [], avisos: [], en_juego: [], ajustes: {}, motores: [], claude: false, importando: false };
+  let datos = { juegos: [], avisos: [], en_juego: [], ajustes: {}, motores: [], importando: false };
   let actual = null;
   let vista = "biblioteca";
   let categoria = "fangames";
@@ -128,19 +128,15 @@ const Fangames = (() => {
           enMarcha ? "Jugando…" : "▶  Jugar"),
         el("button", { class: "secundario", onclick: () => enviar("carpeta", { id: j.id }) }, "Carpeta"),
         j.ultima_vez && el("button", { class: "secundario", onclick: () => enviar("log", { id: j.id }) }, "Log"),
-        datos.claude && j.instalado && el("button", {
-          class: "secundario", disabled: datos.importando, title: "Claude busca su info, le hace portada y banner y lo prueba",
-          onclick: () => { cambiarVista("anadir"); enviar("integrar", { id: j.id }); },
-        }, "✦ Mejorar con Claude"),
         el("div", { class: "datos" },
           el("span", {}, el("b", {}, cuando(j.ultima_vez)), "última partida"),
           el("span", {}, el("b", {}, tiempo(j.minutos)), "jugado"))),
       fallo && el("div", { class: "problema" }, "⚠ " + fallo),
       el("div", { class: "cuerpo" },
         el("div", { class: "tarjeta" }, el("h3", {}, "Sobre el juego"),
-          el("p", { class: "descripcion" }, j.descripcion || "Sin descripción todavía. «Mejorar con Claude» la busca por ti."),
+          el("p", { class: "descripcion" }, j.descripcion || "Sin descripción todavía."),
           j.caracteristicas.length > 0 && el("ul", { class: "caracteristicas" }, j.caracteristicas.map((c) => el("li", {}, c))),
-          j.captura && el("img", { class: "captura", src: j.captura, alt: `Captura de ${j.nombre}` })),
+          j.captura && !j.oficial && el("img", { class: "captura", src: j.captura, alt: `Captura de ${j.nombre}` })),
         el("div", { class: "tarjeta" }, el("h3", {}, "Información"),
           el("dl", { class: "info" },
             filaInfo("Autor", j.autor), filaInfo("Versión", j.version), filaInfo("Género", j.genero),
@@ -157,7 +153,9 @@ const Fangames = (() => {
     una_captura: "Solo el primer Pokémon de cada zona", debilitado_muerto: "Si se debilita, está muerto",
     apodos: "Apodo a todas las capturas", clausula_duplicados: "Cláusula de duplicados",
     clausula_shiny: "Cláusula shiny", sin_objetos_combate: "Sin objetos en combate",
-    limite_nivel: "No superar el nivel del siguiente líder",
+    limite_nivel: "No superar el nivel del siguiente líder", modo_fijo: "Estilo de combate «Fijo»",
+    aleatorio: "Juego aleatorizado", parejas: "Capturas en pareja", muere_pareja: "Si cae uno de la pareja, cae el otro",
+    monotipo: "Solo Pokémon de un tipo",
   };
   const ESTADOS_CAPTURA = { equipo: "En el equipo", caja: "En la caja", muerto: "Muerto", fallido: "Fallido" };
 
@@ -172,9 +170,16 @@ const Fangames = (() => {
     const zona = el("input", { placeholder: "Zona (Ruta 1)", maxlength: "60" });
     const poke = el("input", { placeholder: "Pokémon", maxlength: "40" });
     const apodo = el("input", { placeholder: "Apodo", maxlength: "30" });
+    const pareja = el("input", { placeholder: "Pareja", maxlength: "40" });
+    const conPareja = n.reglas.parejas;
+    const tipos = Object.entries(j.desafios || {});
+    const tipo = el("select", { "aria-label": "Desafío" }, tipos.map(([k, [nombre]]) => el("option", { value: k }, nombre)));
+    const explicacion = el("p", { class: "notas" }, tipos[0]?.[1][1] || "");
+    tipo.addEventListener("change", () => { explicacion.textContent = j.desafios[tipo.value][1]; });
     const anadir = () => {
       if (!zona.value.trim() || !poke.value.trim()) return;
-      n.capturas.push({ zona: zona.value.trim(), pokemon: poke.value.trim(), apodo: apodo.value.trim(), estado: "equipo" });
+      n.capturas.push({ zona: zona.value.trim(), pokemon: poke.value.trim(), apodo: apodo.value.trim(),
+                        pareja: pareja.value.trim(), estado: "equipo" });
       guardarNuzlocke(j);
       pintarFicha();
     };
@@ -187,20 +192,27 @@ const Fangames = (() => {
           el("button", { class: "secundario", disabled: datos.importando, onclick: () => { cambiarVista("anadir"); enviar("parchear", { id: j.id }); } },
             "🩹 Aplicar parche"),
           j.mods && el("button", { class: "secundario", onclick: () => enviar("mods", { id: j.id }) }, "📂 Carpeta de mods")),
-        !j.randomizable && el("p", { class: "notas" }, "El randomizer llega hasta la 7.ª generación (GB, GBA, NDS y 3DS).")),
+        !j.randomizable && el("p", { class: "notas" }, "El randomizer llega hasta la 7.ª generación (GB, GBA, NDS y 3DS)."),
+        !j.desafio && tipos.length > 0 && el("div", { class: "desafio" },
+          el("h3", {}, "Crear un desafío"),
+          el("div", { class: "fila-desafio" }, tipo,
+            el("button", { class: "jugar", disabled: datos.importando,
+              onclick: () => { cambiarVista("anadir"); enviar("desafio", { id: j.id, tipo: tipo.value }); } }, "Crear")),
+          explicacion)),
       el("div", { class: "tarjeta nuzlocke" },
-        el("h3", {}, "Nuzlocke"),
+        el("h3", {}, j.desafio && j.desafios[j.desafio] ? j.desafios[j.desafio][0] : "Nuzlocke"),
         el("label", { class: "interruptor" },
           el("input", { type: "checkbox", checked: n.activo, onchange: (e) => { n.activo = e.target.checked; guardarNuzlocke(j); pintarFicha(); } }),
           el("span", { class: "pista-int" }), n.activo ? `En marcha · ${vivos} vivos · ${muertos} caídos` : "Empezar un Nuzlocke"),
         n.activo && el("div", { class: "reglas" }, Object.entries(REGLAS).map(([k, texto]) => el("label", { class: "regla" },
           el("input", { type: "checkbox", checked: n.reglas[k], onchange: (e) => { n.reglas[k] = e.target.checked; guardarNuzlocke(j); } }),
           texto))),
-        n.activo && el("div", { class: "nueva-captura" }, zona, poke, apodo,
+        n.activo && el("div", { class: "nueva-captura" + (conPareja ? " con-pareja" : "") }, zona, poke, apodo, conPareja && pareja,
           el("button", { class: "secundario", onclick: anadir }, "Añadir")),
         n.activo && n.capturas.length > 0 && el("table", { class: "capturas" },
           el("tbody", {}, n.capturas.map((c, i) => el("tr", { class: c.estado },
             el("td", {}, c.zona), el("td", {}, el("b", {}, c.apodo || c.pokemon), c.apodo ? ` (${c.pokemon})` : ""),
+            conPareja && el("td", { class: "pareja" }, c.pareja ? `⇄ ${c.pareja}` : ""),
             el("td", {}, el("select", { onchange: (e) => { c.estado = e.target.value; guardarNuzlocke(j); pintarFicha(); } },
               Object.entries(ESTADOS_CAPTURA).map(([v, t]) => el("option", { value: v, selected: v === c.estado }, t)))),
             el("td", {}, el("button", { class: "quitar", title: "Quitar", onclick: () => { n.capturas.splice(i, 1); guardarNuzlocke(j); pintarFicha(); } }, "✕"))))))));
@@ -243,14 +255,9 @@ const Fangames = (() => {
     $("#aj-completa").checked = !!a.pantalla_completa;
     $("#aj-escalado").value = a.escalado ?? "nitido";
     $("#aj-no-listos").checked = !!a.mostrar_no_listos;
-    $("#aj-claude").checked = !!a.integrar_con_claude;
   }
 
   function pintarAnadir() {
-    const conClaude = $("#con-claude");
-    conClaude.disabled = !datos.claude;
-    if (!conClaude.dataset.tocado) conClaude.checked = datos.claude && !!datos.ajustes.integrar_con_claude;
-    $("#sin-claude").hidden = datos.claude;
     $("#importar").disabled = !origen || datos.importando;
     $("#importar").textContent = datos.importando ? "Trabajando…" : "Añadir a la biblioteca";
   }
@@ -284,16 +291,14 @@ const Fangames = (() => {
   }));
   $("#elegir-zip").addEventListener("click", () => enviar("elegir_origen", { tipo: "zip" }));
   $("#elegir-carpeta").addEventListener("click", () => enviar("elegir_origen", { tipo: "carpeta" }));
-  $("#con-claude").addEventListener("change", (e) => { e.target.dataset.tocado = "1"; });
   $("#importar").addEventListener("click", () => {
     if (!origen || datos.importando) return;
     llenar($("#progreso"), []);
-    enviar("importar", { origen, nombre: $("#nombre-nuevo").value, claude: $("#con-claude").checked });
+    enviar("importar", { origen, nombre: $("#nombre-nuevo").value });
   });
   $("#guardar-ajustes").addEventListener("click", () => enviar("guardar_ajustes", { ajustes: {
     carpeta_juegos: $("#aj-carpeta").value.trim(), orden: $("#aj-orden").value,
     minimizar_al_jugar: $("#aj-minimizar").checked, mostrar_no_listos: $("#aj-no-listos").checked,
-    integrar_con_claude: $("#aj-claude").checked,
     pantalla_completa: $("#aj-completa").checked, escalado: $("#aj-escalado").value,
   } }));
   $("#crear-accesos").addEventListener("click", () => enviar("accesos"));

@@ -12,6 +12,7 @@ loader = importlib.machinery.SourceFileLoader("fg", str(SCRIPT))
 spec = importlib.util.spec_from_loader("fg", loader)
 fg = importlib.util.module_from_spec(spec)
 loader.exec_module(fg)
+fg.buscar_caratula = lambda *a, **k: False   # sin red en los tests
 
 fallos = 0
 
@@ -168,22 +169,6 @@ except ValueError:
     comprobar("rechaza un zip que escribe fuera (zip slip)", not (TMP / "fuera.txt").exists()
               and not list(fg.JUEGOS.glob(".importando-*")))
 
-# ── Claude ──
-orden = fg.orden_claude(nuevo_id)
-comprobar("la orden de Claude es headless, acotada y con el manifiesto",
-          orden[:2] == ["claude", "-p"] and "--allowedTools" in orden and str(fg.PROPIOS / f"{nuevo_id}.toml") in orden[2])
-permisos = fg.herramientas_claude(nuevo_id, fg.JUEGOS / nuevo_id)
-comprobar("Claude no tiene shell genérica, ni WebFetch, ni escritura fuera de su manifiesto y su arte",
-          not any(h in ("Bash", "Write", "Edit", "Read", "WebFetch") or h.startswith(("Bash(head", "Bash(strings", "Bash(trucha-fangames:"))
-                  for h in permisos)
-          and all(str(fg.PROPIOS / f"{nuevo_id}.toml") in h or str(fg.ARTE / nuevo_id) in h
-                  for h in permisos if h.startswith("Edit(")))
-comprobar("resume eventos de herramienta", fg.resumen_evento(json.dumps({"type": "assistant", "message": {"content": [
-    {"type": "tool_use", "name": "Bash", "input": {"command": "trucha-fangames lista"}}]}})) == "→ Bash trucha-fangames lista")
-comprobar("resume el resultado final", fg.resumen_evento(json.dumps({"type": "result", "result": "Listo"})) == "✔ Listo")
-comprobar("marca como fallo un resultado con error", fg.resumen_evento(json.dumps(
-    {"type": "result", "subtype": "success", "is_error": True, "result": "Failed to authenticate"})) == "✘ Failed to authenticate")
-comprobar("ignora líneas que no son JSON", fg.resumen_evento("ruido") is None)
 
 # ── parches de compatibilidad para mkxp-z ──
 import zlib as _zlib
@@ -403,13 +388,34 @@ except ValueError:
 nz = fg.guardar_nuzlocke("mio", {"activo": True, "reglas": {"apodos": False, "raro": True},
                                   "capturas": [{"zona": "Ruta 1", "pokemon": "Pidgey", "estado": "zombi"}, "basura"]})
 comprobar("el Nuzlocke se guarda limpio", nz["activo"] and nz["reglas"]["apodos"] is False and "raro" not in nz["reglas"]
-          and nz["capturas"] == [{"zona": "Ruta 1", "pokemon": "Pidgey", "apodo": "", "estado": "equipo"}])
+          and nz["capturas"] == [{"zona": "Ruta 1", "pokemon": "Pidgey", "apodo": "", "pareja": "", "estado": "equipo"}])
 comprobar("y se recupera en la ficha", fg.ficha(mio)["nuzlocke"]["capturas"][0]["pokemon"] == "Pidgey")
 try:
     fg.guardar_nuzlocke("../fuera", {})
     comprobar("el Nuzlocke no escribe fuera de su carpeta", False)
 except ValueError:
     comprobar("el Nuzlocke no escribe fuera de su carpeta", True)
+
+comprobar("nombre No-Intro para buscar la carátula", fg.roms.nombres_caratula(
+    "1248 - Pokemon - Edicion Diamante (Spain) (Rev 5) [b].nds") == ["Pokemon - Edicion Diamante (Spain) (Rev 5)",
+                                                                    "Pokemon - Edicion Diamante (Spain)"])
+
+# ── desafíos como versiones aparte ──
+juego_rojo = fg.leer_catalogo()[0][id_of]
+id_dual = fg.crear_desafio(juego_rojo, "duallocke", avisar=lambda *_: None)
+dual = fg.leer_catalogo()[0][id_dual]
+comprobar("el desafío crea su propia versión, en Fangames y con su ROM",
+          dual["desafio"] == "duallocke" and dual["base"] == id_of and dual["oficial"] is False
+          and (fg.carpeta_de(dual) / dual["ejecutable"]).read_bytes() == (fg.carpeta_de(juego_rojo) / juego_rojo["ejecutable"]).read_bytes())
+nz_dual = fg.cargar_nuzlocke(id_dual)
+comprobar("y el seguimiento empieza activo con sus reglas", nz_dual["activo"] and nz_dual["desafio"] == "duallocke"
+          and nz_dual["reglas"]["parejas"] and not nz_dual["reglas"]["monotipo"])
+comprobar("un segundo desafío igual no pisa al primero", fg.crear_desafio(juego_rojo, "duallocke", avisar=lambda *_: None) != id_dual)
+try:
+    fg.crear_desafio(juego_rojo, "inventado", avisar=lambda *_: None)
+    comprobar("rechaza un desafío desconocido", False)
+except ValueError:
+    comprobar("rechaza un desafío desconocido", True)
 
 print(f"\n{'Todo bien' if not fallos else f'{fallos} fallos'}")
 sys.exit(1 if fallos else 0)

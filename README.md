@@ -140,7 +140,7 @@ Embeddings con `qwen3-embedding:0.6b`: índice completo en **69 s**, cada búsqu
 Tiene tres pestañas:
 
 - **Biblioteca**: portada, banner, descripción, características, información general (autor, versión, género, idioma, web…), última partida y tiempo jugado. Se maneja con teclado o mando (↑↓ e Intro/A).
-- **＋ Añadir**: eliges un `.zip` o una carpeta, lo descomprime en tu biblioteca y detecta el motor solo. Si marcas *Que Claude lo integre*, se lo pasa a Claude Code (`claude -p`, con permisos acotados), que busca la información del juego, le hace portada y banner con sus propios gráficos y lo prueba hasta que arranca.
+- **＋ Añadir**: eliges un `.zip`, `.rar`, una ROM o una carpeta; lo descomprime en tu biblioteca, detecta el motor y aplica solo los parches de compatibilidad que haga falta.
 - **Ajustes**: carpeta de juegos, orden, minimizar al jugar, pantalla completa adaptada al monitor y filtro de escalado (nítido, suave o xBRZ) para los juegos de RPG Maker, motores instalados y accesos en el lanzador.
 
 | Motor | Para qué | Dónde va |
@@ -186,11 +186,11 @@ Juegos de RPG Maker viejos (Essentials de la era Ruby 1.8, con llamadas a la API
 launcher reconoce el juego por su cabecera, le pone nombre y elige el emulador. En su ficha, **Modificar el juego** abre el
 Universal Pokémon Randomizer ZX (gen. 1-7: Pokémon, tipos, entrenadores, iniciales…), aplica parches `.ips/.ups/.bps/.xdelta`
 de hacks (comprobando la ROM base cuando el formato lo permite) o abre la carpeta de mods de Azahar/Ryujinx; cada versión
-queda como un juego aparte. La tarjeta **Nuzlocke** guarda reglas y capturas (zona, Pokémon, apodo, vivo/caja/muerto) por juego
+queda como un juego aparte. **Crear un desafío** hace una versión aparte del juego, como si fuera un hack, para un Nuzlocke, Nuzlocke Hardcore, Randomlocke (abre el randomizer sobre su copia), Duallocke, Soul Link, Wedlocke o Monolocke, con el seguimiento ya en marcha y sus reglas. Al importar una ROM oficial se descarga su carátula de [libretro-thumbnails](https://github.com/libretro-thumbnails) y se rellena su ficha (región, año, descripción). La tarjeta **Nuzlocke** guarda reglas y capturas (zona, Pokémon, apodo, vivo/caja/muerto) por juego
 en `~/.local/state/trucha-os/nuzlocke/`. Las ROMs, claves y firmware los pones tú.
 
 La portada y el banner van por convención en `~/Juegos/fangames/_arte/<id>/portada.png` y `banner.png`; `trucha-fangames-arte` los monta con un fondo, el logo y unos sprites del propio juego.
-En la terminal: `trucha-fangames lista`, `jugar <id>`, `probar <id>` (lo arranca, saca captura y lo cierra), `importar <zip> [--claude]`, `parchear <parche.ups> <rom> <nombre>` (hacks de GBA: comprueba que la ROM sea la base correcta) y `accesos`.
+En la terminal: `trucha-fangames lista`, `jugar <id>`, `probar <id>` (lo arranca, saca captura y lo cierra), `importar <zip|rom|carpeta>`, `parchear <parche.ups> <rom> <nombre>` (hacks de GBA: comprueba que la ROM sea la base correcta) y `accesos`.
 
 ## 🧪 Trucha Lab
 
