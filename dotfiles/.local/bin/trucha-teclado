@@ -20,7 +20,7 @@ indice_de_grupo() {
 poner() {
   local i=$1
   niri msg action switch-layout "$i" >/dev/null 2>&1 || true
-  fcitx5-remote --check 2>/dev/null && fcitx5-remote -g "${GRUPOS[$i]}"
+  fcitx5-remote --check >/dev/null 2>&1 && fcitx5-remote -g "${GRUPOS[$i]}"
   echo "${CODIGOS[$i]}"
 }
 
