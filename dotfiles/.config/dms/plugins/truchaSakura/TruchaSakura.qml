@@ -47,23 +47,23 @@ DesktopPluginComponent {
         width: root.width * 1.1
         height: 10
         emitRate: root.ash ? 0.8 : 0.45
-        lifeSpan: root.ash ? 60000 : 30000
-        maximumEmitted: root.ash ? 48 : 16
+        lifeSpan: root.ash ? 110000 : 90000   // caen despacio: viven más para llegar abajo
+        maximumEmitted: root.ash ? 88 : 40
         size: root.ash ? 3.5 : 13          // mismo rango que antes: 1.5–5 px ceniza, 9–17 px pétalos
         sizeVariation: root.ash ? 2 : 4
         velocity: AngleDirection {
             angle: 82
             angleVariation: 12
-            magnitude: root.ash ? 30 : 38
-            magnitudeVariation: 14
+            magnitude: root.ash ? 16 : 20
+            magnitudeVariation: 7
         }
     }
 
     // vaivén lateral y algo de viento hacia la derecha
     Wander {
         system: sys
-        xVariance: 60
-        pace: 40
+        xVariance: 40
+        pace: 25
         affectedParameter: Wander.Velocity
     }
     Gravity {
@@ -84,7 +84,7 @@ DesktopPluginComponent {
         rotation: 0
         rotationVariation: 180
         rotationVelocity: 0
-        rotationVelocityVariation: 60   // ±60°/s: vuelta completa en 6–12 s, como antes
+        rotationVelocityVariation: 25   // ±25°/s: giro lento
         entryEffect: ImageParticle.Fade
     }
 }
