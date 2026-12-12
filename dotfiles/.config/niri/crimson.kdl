@@ -5,9 +5,9 @@
 input {
     keyboard {
         xkb {
-            // es · us altgr-intl (Keychron ANSI; ñ y tildes con AltGr, sin AltGr es la US normal): trucha-teclado
+            // es · us intl, como US International de Windows (Keychron ANSI; '+vocal = tilde, "+u = ü, AltGr+n = ñ): trucha-teclado
             layout "es,us"
-            variant ",altgr-intl"
+            variant ",intl"
             options "lv3:ralt_switch,compose:rctrl"
         }
         repeat-delay 300

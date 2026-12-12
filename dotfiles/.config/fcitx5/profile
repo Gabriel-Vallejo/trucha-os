@@ -15,11 +15,11 @@ Layout=
 
 [Groups/1]
 Name=EE. UU.
-Default Layout=us-altgr-intl
-DefaultIM=keyboard-us-altgr-intl
+Default Layout=us-intl
+DefaultIM=keyboard-us-intl
 
 [Groups/1/Items/0]
-Name=keyboard-us-altgr-intl
+Name=keyboard-us-intl
 Layout=
 
 [Groups/1/Items/1]

@@ -337,7 +337,7 @@ FocusScope {
                 Repeater {
                     model: [
                         { codigo: "es", texto: "Español" },
-                        { codigo: "us", texto: "EE. UU. (ñ y tildes con AltGr)" }
+                        { codigo: "us", texto: "EE. UU. internacional (tildes con ', ñ con AltGr)" }
                     ]
                     delegate: Rectangle {
                         id: p

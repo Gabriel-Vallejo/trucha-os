@@ -5,7 +5,7 @@
 #   trucha-teclado es|us        pone esa distribución
 #   trucha-teclado siguiente    pasa a la siguiente (Super+Alt+K)
 #   trucha-teclado actual       dice cuál está puesta
-# El orden coincide con  layout "es,us" / variant ",altgr-intl"  de crimson.kdl.
+# El orden coincide con  layout "es,us" / variant ",intl"  de crimson.kdl.
 set -euo pipefail
 
 CODIGOS=(es us)
