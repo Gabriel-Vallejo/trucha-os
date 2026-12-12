@@ -15,31 +15,17 @@ Layout=
 
 [Groups/1]
 Name=EE. UU.
-Default Layout=us
-DefaultIM=keyboard-us
+Default Layout=us-altgr-intl
+DefaultIM=keyboard-us-altgr-intl
 
 [Groups/1/Items/0]
-Name=keyboard-us
+Name=keyboard-us-altgr-intl
 Layout=
 
 [Groups/1/Items/1]
 Name=mozc
 Layout=
 
-[Groups/2]
-Name=EE. UU. internacional
-Default Layout=us-altgr-intl
-DefaultIM=keyboard-us-altgr-intl
-
-[Groups/2/Items/0]
-Name=keyboard-us-altgr-intl
-Layout=
-
-[Groups/2/Items/1]
-Name=mozc
-Layout=
-
 [GroupOrder]
 0=Español
 1=EE. UU.
-2=EE. UU. internacional

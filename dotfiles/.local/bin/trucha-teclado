@@ -2,14 +2,14 @@
 # Trucha OS!: cambia el idioma del teclado en niri y en fcitx5 a la vez.
 # Hay que tocar los dos: fcitx5 usa la distribución de su grupo para lo que
 # escribe, y niri la suya para los atajos y las apps que no pasan por fcitx5.
-#   trucha-teclado es|us|intl   pone esa distribución
+#   trucha-teclado es|us        pone esa distribución
 #   trucha-teclado siguiente    pasa a la siguiente (Super+Alt+K)
 #   trucha-teclado actual       dice cuál está puesta
-# El orden coincide con  layout "es,us,us" / variant ",,altgr-intl"  de crimson.kdl.
+# El orden coincide con  layout "es,us" / variant ",altgr-intl"  de crimson.kdl.
 set -euo pipefail
 
-CODIGOS=(es us intl)
-GRUPOS=("Español" "EE. UU." "EE. UU. internacional")
+CODIGOS=(es us)
+GRUPOS=("Español" "EE. UU.")
 
 indice_de_grupo() {
   local g; g=$(fcitx5-remote -q 2>/dev/null || true)
@@ -29,5 +29,5 @@ case "${1:-actual}" in
   siguiente) poner $(( ($(indice_de_grupo) + 1) % ${#CODIGOS[@]} )) ;;
   *)
     for i in "${!CODIGOS[@]}"; do [ "${CODIGOS[$i]}" = "$1" ] && { poner "$i"; exit 0; }; done
-    echo "uso: trucha-teclado es|us|intl|siguiente|actual" >&2; exit 2 ;;
+    echo "uso: trucha-teclado es|us|siguiente|actual" >&2; exit 2 ;;
 esac

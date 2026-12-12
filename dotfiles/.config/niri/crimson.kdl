@@ -5,9 +5,9 @@
 input {
     keyboard {
         xkb {
-            // es · us (Keychron ANSI) · us altgr-intl (ñ/tildes con AltGr): trucha-teclado
-            layout "es,us,us"
-            variant ",,altgr-intl"
+            // es · us altgr-intl (Keychron ANSI; ñ y tildes con AltGr, sin AltGr es la US normal): trucha-teclado
+            layout "es,us"
+            variant ",altgr-intl"
             options "lv3:ralt_switch,compose:rctrl"
         }
         repeat-delay 300
@@ -129,9 +129,9 @@ spawn-at-startup "fcitx5" "-d" "--replace"
 // Shaders de ventana: corte de katana al abrir, se deshace en brasas al cerrar,
 // aberración roja al redimensionar. Los colores van premultiplicados por alfa.
 animations {
-    // vista y columnas algo más lentas (de serie, stiffness 800) para que el cierre en pétalos se vea
-    horizontal-view-movement { spring damping-ratio=1.0 stiffness=320 epsilon=0.0001; }
-    window-movement { spring damping-ratio=1.0 stiffness=320 epsilon=0.0001; }
+    // vista y columnas arrancan despacio: así el cierre en pétalos se ve antes de salir de pantalla
+    horizontal-view-movement { duration-ms 700; curve "cubic-bezier" 0.7 0 0.3 1; }
+    window-movement { duration-ms 700; curve "cubic-bezier" 0.7 0 0.3 1; }
     // Tajo de katana: la hoja cruza la ventana en el primer 15 %, destello,
     // y la ventana sale partida en dos mitades que se cierran sobre una grieta al rojo.
     window-open {
