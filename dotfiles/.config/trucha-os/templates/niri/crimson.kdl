@@ -5,7 +5,9 @@
 input {
     keyboard {
         xkb {
-            layout "es"
+            // es · us (Keychron ANSI) · us altgr-intl (ñ/tildes con AltGr): trucha-teclado
+            layout "es,us,us"
+            variant ",,altgr-intl"
             options "lv3:ralt_switch,compose:rctrl"
         }
         repeat-delay 300
@@ -295,6 +297,10 @@ layer-rule {
 
 // ─── Atajos propios (además de los de DMS: Mod+/ los muestra todos) ──
 binds {
+    // === Hub Trucha (plugin truchaHub) ===
+    Mod+A hotkey-overlay-title="Hub de inicio" { spawn "dms" "ipc" "call" "truchaHub" "toggle"; }
+    Mod+V hotkey-overlay-title="Portapapeles" { spawn "dms" "ipc" "call" "truchaClip" "toggle"; }
+    Mod+Alt+K hotkey-overlay-title="Cambiar idioma del teclado" { spawn-sh "~/.local/bin/trucha-teclado siguiente"; }
     Alt+F4 repeat=false hotkey-overlay-title="Cerrar ventana" { close-window; }
     // === Atajos estilo Windows (sobrescriben los de dms/binds.kdl) ===
     Mod+L repeat=false hotkey-overlay-title="Bloquear (Win+L)" { spawn "dms" "ipc" "call" "lock" "lock"; }

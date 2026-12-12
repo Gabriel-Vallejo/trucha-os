@@ -55,5 +55,8 @@
   },
   "truchaPulso": {
     "enabled": true
+  },
+  "truchaHub": {
+    "enabled": true
   }
 }

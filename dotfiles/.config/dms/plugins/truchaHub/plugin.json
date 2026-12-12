@@ -1,0 +1,13 @@
+{
+    "id": "truchaHub",
+    "name": "Trucha · Hub y portapapeles",
+    "description": "Hub de inicio (perfil, multimedia, reloj, conmutadores e idioma del teclado) y portapapeles con lista y vista previa, al estilo Noctalia. IPC: truchaHub toggle / truchaClip toggle",
+    "version": "1.0.0",
+    "author": "Gabriel",
+    "type": "daemon",
+    "capabilities": ["daemon", "clipboard"],
+    "component": "./TruchaHubDaemon.qml",
+    "icon": "dashboard",
+    "requires_dms": ">=2.0.0",
+    "permissions": ["settings_read"]
+}

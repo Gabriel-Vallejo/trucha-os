@@ -1,6 +1,7 @@
-# Trucha OS!: teclado español y japonés (Mozc). Ctrl+Alt+Espacio cambia entre los dos.
+# Trucha OS!: un grupo por distribución (trucha-teclado / Super+Alt+K cambia de grupo).
+# En cada uno, Ctrl+Alt+Espacio alterna entre el teclado y japonés (Mozc).
 [Groups/0]
-Name=Predeterminado
+Name=Español
 Default Layout=es
 DefaultIM=keyboard-es
 
@@ -12,5 +13,33 @@ Layout=
 Name=mozc
 Layout=
 
+[Groups/1]
+Name=EE. UU.
+Default Layout=us
+DefaultIM=keyboard-us
+
+[Groups/1/Items/0]
+Name=keyboard-us
+Layout=
+
+[Groups/1/Items/1]
+Name=mozc
+Layout=
+
+[Groups/2]
+Name=EE. UU. internacional
+Default Layout=us-altgr-intl
+DefaultIM=keyboard-us-altgr-intl
+
+[Groups/2/Items/0]
+Name=keyboard-us-altgr-intl
+Layout=
+
+[Groups/2/Items/1]
+Name=mozc
+Layout=
+
 [GroupOrder]
-0=Predeterminado
+0=Español
+1=EE. UU.
+2=EE. UU. internacional
