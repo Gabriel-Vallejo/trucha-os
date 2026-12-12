@@ -58,5 +58,8 @@
   },
   "truchaHub": {
     "enabled": true
+  },
+  "truchaCierre": {
+    "enabled": true
   }
 }

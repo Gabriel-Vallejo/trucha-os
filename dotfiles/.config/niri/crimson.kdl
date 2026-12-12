@@ -129,9 +129,6 @@ spawn-at-startup "fcitx5" "-d" "--replace"
 // Shaders de ventana: corte de katana al abrir, se deshace en brasas al cerrar,
 // aberración roja al redimensionar. Los colores van premultiplicados por alfa.
 animations {
-    // vista y columnas arrancan despacio: así el cierre en pétalos se ve antes de salir de pantalla
-    horizontal-view-movement { duration-ms 700; curve "cubic-bezier" 0.7 0 0.3 1; }
-    window-movement { duration-ms 700; curve "cubic-bezier" 0.7 0 0.3 1; }
     // Tajo de katana: la hoja cruza la ventana en el primer 15 %, destello,
     // y la ventana sale partida en dos mitades que se cierran sobre una grieta al rojo.
     window-open {
