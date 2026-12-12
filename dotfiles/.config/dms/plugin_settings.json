@@ -55,5 +55,11 @@
   },
   "truchaPulso": {
     "enabled": true
+  },
+  "truchaHub": {
+    "enabled": true
+  },
+  "truchaCierre": {
+    "enabled": true
   }
 }

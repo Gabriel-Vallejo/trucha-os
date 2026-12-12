@@ -5,7 +5,9 @@
 input {
     keyboard {
         xkb {
-            layout "es"
+            // es · us intl, como US International de Windows (Keychron ANSI; '+vocal = tilde, "+u = ü, AltGr+n = ñ): trucha-teclado
+            layout "es,us"
+            variant ",intl"
             options "lv3:ralt_switch,compose:rctrl"
         }
         repeat-delay 300
@@ -191,26 +193,58 @@ animations {
         "#
     }
     window-close {
-        duration-ms 460
+        duration-ms 1700
         curve "ease-out-quad"
         custom-shader r#"
+            // la ventana se parte en trozos que se sueltan de arriba abajo, se vuelven
+            // pétalos de cerezo carmesí, giran, caen a la deriva y se desvanecen
             float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            mat2 giro(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 
             vec4 close_color(vec3 coords_geo, vec3 size_geo) {
                 float p = niri_clamped_progress;
+                vec2 tam = size_geo.xy;
+                vec2 px = coords_geo.xy * tam;
+                const float C = 34.0;                  // tamaño del trozo en px
                 vec3 rojo = vec3(0.898, 0.220, 0.231);
+                vec3 claro = vec3(1.0, 0.353, 0.373);
+                vec2 celda = floor(px / C);
+                vec4 res = vec4(0.0);
 
-                // ruido en bloques de 6 px + gradiente: se deshace de arriba abajo
-                float ruido = hash(floor(coords_geo.xy * size_geo.xy / 6.0) + niri_random_seed * 53.0);
-                float t = ruido * 0.6 + coords_geo.y * 0.4;
-                float frente = p * 1.1 - 0.05;
-                if (t < frente) return vec4(0.0);
+                // un trozo cae como mucho 3 celdas y deriva 1 a los lados: basta mirar
+                // las celdas de encima y de los lados
+                for (int j = -3; j <= 0; j++) {
+                    for (int i = -1; i <= 1; i++) {
+                        vec2 c = celda + vec2(float(i), float(j));
+                        if (c.x < 0.0 || c.y < 0.0 || c.x * C >= tam.x || c.y * C >= tam.y) continue;
+                        float h = hash(c + niri_random_seed * 53.0);
+                        float h2 = hash(c.yx * 1.7 + 7.3 + niri_random_seed);
+                        // todos se sueltan en el primer 20 %: niri aparta la vista enseguida al cerrar
+                        float t0 = (h * 0.45 + (c.y * C / tam.y) * 0.55) * 0.2;
+                        float q = clamp((p - t0) / 0.6, 0.0, 1.0);               // su propio avance
 
-                vec4 color = texture2D(niri_tex, (niri_geo_to_tex * coords_geo).st);
-                // brasa roja justo en el borde que se quema
-                float brasa = 1.0 - smoothstep(0.0, 0.07, t - frente);
-                color.rgb = mix(color.rgb, rojo * color.a, brasa);
-                return color * (1.0 - 0.3 * p);
+                        vec2 centro = (c + 0.5) * C;
+                        vec2 desp = vec2((h2 - 0.5) * 1.6 * q, 2.8 * q * q) * C;
+                        float ang = (h2 - 0.5) * 7.0 * q;
+                        float escala = mix(1.0, 0.6, smoothstep(0.0, 0.4, q));
+                        vec2 local = giro(-ang) * (px - centro - desp) / escala;
+                        vec2 u = local / (C * 0.5);
+
+                        // de cuadrado a pétalo: óvalo con la muesca en la punta
+                        float f = smoothstep(0.0, 0.18, q);
+                        float d = mix(max(abs(u.x), abs(u.y)), length(u * vec2(1.0, 1.5)), f);
+                        float muesca = f * step(0.6, u.x) * step(abs(u.y), (u.x - 0.6) * 0.9);
+                        if (d > 1.0 || muesca > 0.5) continue;
+
+                        vec2 origen = clamp(centro + local, vec2(0.5), tam - 0.5) / tam;
+                        vec4 col = texture2D(niri_tex, (niri_geo_to_tex * vec3(origen, 1.0)).st);
+                        vec3 tono = mix(rojo, claro, h);
+                        col = mix(col, vec4(tono, 1.0), smoothstep(0.05, 0.4, q));
+                        col *= 1.0 - smoothstep(0.55, 1.0, q);
+                        res = col + res * (1.0 - col.a);
+                    }
+                }
+                return res;
             }
         "#
     }
@@ -295,6 +329,10 @@ layer-rule {
 
 // ─── Atajos propios (además de los de DMS: Mod+/ los muestra todos) ──
 binds {
+    // === Hub Trucha (plugin truchaHub) ===
+    Mod+A hotkey-overlay-title="Hub de inicio" { spawn "dms" "ipc" "call" "truchaHub" "toggle"; }
+    Mod+V hotkey-overlay-title="Portapapeles" { spawn "dms" "ipc" "call" "truchaClip" "toggle"; }
+    Mod+Alt+K hotkey-overlay-title="Cambiar idioma del teclado" { spawn-sh "~/.local/bin/trucha-teclado siguiente"; }
     Alt+F4 repeat=false hotkey-overlay-title="Cerrar ventana" { close-window; }
     // === Atajos estilo Windows (sobrescriben los de dms/binds.kdl) ===
     Mod+L repeat=false hotkey-overlay-title="Bloquear (Win+L)" { spawn "dms" "ipc" "call" "lock" "lock"; }

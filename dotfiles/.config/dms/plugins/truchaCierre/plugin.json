@@ -1,0 +1,13 @@
+{
+    "id": "truchaCierre",
+    "name": "Trucha · Cierre en pétalos",
+    "description": "Al cerrar una ventana suelta una ráfaga de pétalos en su sitio, por encima de todo y sin capturar clics.",
+    "version": "1.0.0",
+    "author": "Gabriel",
+    "type": "daemon",
+    "capabilities": ["daemon"],
+    "component": "./TruchaCierre.qml",
+    "icon": "local_florist",
+    "requires_dms": ">=2.0.0",
+    "permissions": ["settings_read"]
+}

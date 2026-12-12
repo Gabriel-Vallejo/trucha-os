@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Particles
-import QtQuick.Shapes
 import Quickshell.Io
 import qs.Modules.Plugins
 
@@ -48,21 +47,23 @@ DesktopPluginComponent {
         width: root.width * 1.1
         height: 10
         emitRate: root.ash ? 0.8 : 0.45
-        lifeSpan: root.ash ? 60000 : 30000
-        maximumEmitted: root.ash ? 48 : 16
+        lifeSpan: root.ash ? 110000 : 90000   // caen despacio: viven más para llegar abajo
+        maximumEmitted: root.ash ? 88 : 40
+        size: root.ash ? 3.5 : 13          // mismo rango que antes: 1.5–5 px ceniza, 9–17 px pétalos
+        sizeVariation: root.ash ? 2 : 4
         velocity: AngleDirection {
             angle: 82
             angleVariation: 12
-            magnitude: root.ash ? 30 : 38
-            magnitudeVariation: 14
+            magnitude: root.ash ? 16 : 20
+            magnitudeVariation: 7
         }
     }
 
     // vaivén lateral y algo de viento hacia la derecha
     Wander {
         system: sys
-        xVariance: 60
-        pace: 40
+        xVariance: 40
+        pace: 25
         affectedParameter: Wander.Velocity
     }
     Gravity {
@@ -71,40 +72,19 @@ DesktopPluginComponent {
         magnitude: 2
     }
 
-    ItemParticle {
+    // ImageParticle se pinta entero en la GPU; con ItemParticle cada pétalo era un
+    // objeto QML que la CPU movía en cada fotograma (≈20 % de CPU de DMS en reposo)
+    ImageParticle {
         system: sys
-        fade: true
-        delegate: Item {
-            id: petal
-            readonly property real size: root.ash ? 1.5 + Math.random() * 3.5 : 9 + Math.random() * 8
-            width: size
-            height: size * 0.7
-            opacity: 0.45 + Math.random() * 0.4
-
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                // pétalo de cerezo: óvalo con la muesca en la punta
-                ShapePath {
-                    strokeWidth: -1
-                    // ceniza gris con alguna brasa suelta
-                    fillColor: root.ash ? (Math.random() < 0.08 ? root.accent : root.ashColor)
-                                        : (Math.random() < 0.35 ? root.accentBright : root.accent)
-                    startX: 0
-                    startY: petal.height / 2
-                    PathQuad { x: petal.width * 0.86; y: 0; controlX: petal.width * 0.35; controlY: -petal.height * 0.25 }
-                    PathLine { x: petal.width * 0.74; y: petal.height / 2 }
-                    PathLine { x: petal.width * 0.86; y: petal.height }
-                    PathQuad { x: 0; y: petal.height / 2; controlX: petal.width * 0.35; controlY: petal.height * 1.25 }
-                }
-            }
-
-            RotationAnimator on rotation {
-                from: Math.random() * 360
-                to: from + (Math.random() < 0.5 ? -360 : 360)
-                duration: 6000 + Math.random() * 6000
-                loops: Animation.Infinite
-            }
-        }
+        source: "petalo.svg"   // blanco: el color lo pone el tema
+        color: root.ash ? root.ashColor : root.accent
+        colorVariation: root.ash ? 0.05 : 0.12
+        alpha: 0.65
+        alphaVariation: 0.2
+        rotation: 0
+        rotationVariation: 180
+        rotationVelocity: 0
+        rotationVelocityVariation: 25   // ±25°/s: giro lento
+        entryEffect: ImageParticle.Fade
     }
 }
