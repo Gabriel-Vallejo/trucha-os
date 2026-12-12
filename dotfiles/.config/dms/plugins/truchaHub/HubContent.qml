@@ -186,7 +186,8 @@ FocusScope {
                 x: Theme.spacingL * 1.5
                 anchors.verticalCenter: parent.verticalCenter
                 width: 160; height: 160
-                imageSource: UserInfoService.profilePicture ? "file://" + UserInfoService.profilePicture : ""
+                // la foto de la cuenta (AccountsService); UserInfoService.profilePicture viene vacío
+                imageSource: PortalService.profileImageUrl || (UserInfoService.username ? "file:///var/lib/AccountsService/icons/" + UserInfoService.username : "")
                 fallbackIcon: "material:person"
                 ringWidth: 4
                 ringColor: Theme.primary
