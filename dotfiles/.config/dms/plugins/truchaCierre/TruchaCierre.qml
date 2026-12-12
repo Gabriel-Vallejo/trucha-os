@@ -99,7 +99,8 @@ PluginComponent {
             id: capa
             required property var modelData
             screen: modelData
-            visible: false
+            // siempre presente (vacía y en pausa): oculta, al aparecer medía 500×500 y recortaba los pétalos
+            visible: true
             color: "transparent"
             WlrLayershell.namespace: "dms:trucha-petalos"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -112,26 +113,16 @@ PluginComponent {
                 function onCerrada(r) {
                     if (r.output && r.output !== capa.modelData.name)
                         return;
-                    capa.visible = true;
                     sys.paused = false;
-                    let x = r.x;
-                    if (x === undefined) {
-                        // shortcut: con center-focused-column "on-overflow" una columna ancha queda
-                        // centrada y dos estrechas reparten la pantalla; si usas otra disposición, ajusta aquí
-                        const W = capa.width;
-                        if (r.w > W * 0.6 || !r.lado)
-                            x = (W - r.w) / 2;
-                        else
-                            x = r.lado > 0 ? W / 2 + root.hueco / 2 : W / 2 - r.w - root.hueco / 2;
-                    }
-                    emisor.x = x; emisor.y = r.y;
-                    emisor.width = r.w; emisor.height = r.h;
-                    emisor.burst(Math.max(40, Math.min(180, Math.round(r.w * r.h / 9000))));
+                    // a lo ancho de toda la pantalla y a la altura de la ventana cerrada
+                    emisor.x = 0; emisor.y = r.y;
+                    emisor.width = capa.modelData.width; emisor.height = r.h;
+                    emisor.burst(Math.max(60, Math.min(200, Math.round(capa.modelData.width * r.h / 9000))));
                     fin.restart();
                 }
             }
-            // apaga la capa cuando ya han caído todos
-            Timer { id: fin; interval: 4200; onTriggered: { sys.paused = true; capa.visible = false; } }
+            // pausa cuando ya han caído todos
+            Timer { id: fin; interval: 4200; onTriggered: sys.paused = true }
 
             // en marcha pero en pausa: parado del todo, ImageParticle pierde el color
             ParticleSystem { id: sys; anchors.fill: parent; paused: true }
